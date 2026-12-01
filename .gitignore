@@ -27,3 +27,4 @@ dist-ssr
 .hallmark/tools/
 .hallmark/*-run.txt
 .hallmark/check.mjs
+.claude
