@@ -3,7 +3,6 @@ import gsap from 'gsap'
 import { CustomEase } from 'gsap/CustomEase'
 import { createLoaderClock } from '../lib/loaderClock.js'
 import { createLoaderSound } from '../lib/loaderSound.js'
-import { concreteTextureURL } from '../lib/concreteTexture.js'
 import './Loader.css'
 
 gsap.registerPlugin(CustomEase)
@@ -137,7 +136,8 @@ export default function Loader({ onDone }) {
   const gooBlurRef = useRef(null)
   const welcomeRef = useRef(null)
   const invertRef = useRef(null)
-  const grainRef = useRef(null)
+  const toneRef = useRef(null)
+  const dotsRef = useRef(null)
 
   useEffect(() => {
     const root = rootRef.current
@@ -148,8 +148,8 @@ export default function Loader({ onDone }) {
     const gooBlur = gooBlurRef.current
     const welcome = welcomeRef.current
     const invert = invertRef.current
-    const grain = grainRef.current
-    grain.style.backgroundImage = concreteTextureURL()
+    const tone = toneRef.current
+    const dots = dotsRef.current
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     let raf = 0
@@ -329,7 +329,7 @@ export default function Loader({ onDone }) {
       // almost from the start — one gesture with the split.
       const corner = Math.hypot(root.clientWidth, root.clientHeight) / 2
       t.fromTo(
-        [invert, grain],
+        [invert, tone, dots],
         { clipPath: 'circle(0px at 50% 50%)' },
         {
           clipPath: `circle(${Math.ceil(corner)}px at 50% 50%)`,
@@ -360,8 +360,11 @@ export default function Loader({ onDone }) {
       )
 
       // Words: rise from beneath out of a blur, hold, lift away blurring as the next rises in.
+      // While still, a word carries no filter and no 3D transform: either would turn it into a
+      // flattened image with cruder edge smoothing (and 3D can leave it on a fractional pixel).
       const em = parseFloat(getComputedStyle(welcome).fontSize)
       const words = [...welcome.children]
+      const still = { filter: 'none', y: 0 }
       words.forEach((word, i) => {
         const at = WORD_STARTS[i]
         t.fromTo(
@@ -373,14 +376,25 @@ export default function Loader({ onDone }) {
             filter: 'blur(0px)',
             duration: sec(WORD_IN),
             ease: 'power3.out',
+            force3D: false,
             immediateRender: false,
           },
           sec(at),
         )
+        t.set(word, still, sec(at + WORD_IN))
         if (i === words.length - 1) return // the last word stays
-        t.to(
+        t.fromTo(
           word,
-          { opacity: 0, y: -WORD_LIFT * em, filter: `blur(${WORD_BLUR_OUT}px)`, duration: sec(WORD_OUT), ease: 'power2.in' },
+          { filter: 'blur(0px)' },
+          {
+            opacity: 0,
+            y: -WORD_LIFT * em,
+            filter: `blur(${WORD_BLUR_OUT}px)`,
+            duration: sec(WORD_OUT),
+            ease: 'power2.in',
+            force3D: false,
+            immediateRender: false,
+          },
           sec(at + WORD_IN + WORD_HOLD),
         )
       })
@@ -490,7 +504,8 @@ export default function Loader({ onDone }) {
         ))}
       </div>
       <div ref={invertRef} className="loader__invert" />
-      <div ref={grainRef} className="loader__grain" />
+      <div ref={toneRef} className="loader__tone" />
+      <div ref={dotsRef} className="loader__dots" />
     </div>
   )
 }

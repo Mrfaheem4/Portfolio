@@ -76,10 +76,9 @@ Status: ✅ locked · 🟡 leaning · ⬜ open
 - Colour inversion during the split: background → #ededed, blobs + words → #0a0a0b
   - Spreads as a circle from where the drop landed (880ms, power2.inOut), out past the screen corners; it outruns the blobs, so they turn dark almost at once
   - Done with a `difference` layer of #f7f7f8 (= #0a0a0b + #ededed), so the inverted colours land exactly on the palette
-  - Concrete slab texture on the light side, generated in code (`src/lib/concreteTexture.js`, no photo): SVG noise layers multiplied together — large soft mottling, mid-size patches, sandy grit, sparse pores. Greyscale (no tint), multiply blend (darkens only, black ink unaffected), seamless 1000px tile, <2KB. Tones matched by eye to `public/concrete.jpg`. Spreads with the same circle.
-    - Overall tone: neutral concrete grey, averaging #cccccc on screen (tone 0.93, equal on all channels — no tint)
-    - Large soft layers (mottling, patches) kept nearly flat: stronger, they showed up as grey spots in peripheral vision that vanished when looked at. Fine grit + pores carry the concrete look instead.
-  - Tried and rejected: a straight colour crossfade — mid-way the background and blobs are the same grey and the blobs vanish · a warm stone background (#e4e2dd) — read as yellow · the paper photo texture — looked bad · the concrete photo as-is — 8MB, too heavy for a loader
+  - Light side is a flat neutral grey, #cccccc (a multiply layer of #dbdbdb, × 0.86 on every channel — no tint)
+  - Subtle grey dot grid on it: 22px spacing, ~1px dots at 28% ink (multiply), strongest in the middle and fading out towards the screen edges (radial mask). Spreads with the same circle.
+  - Tried and rejected: a straight colour crossfade — mid-way the background and blobs are the same grey and the blobs vanish · a warm stone background (#e4e2dd) — read as yellow · the paper photo texture — looked bad · the concrete photo as-is — 8MB, too heavy · a generated concrete texture — removed in favour of the dots (its large soft patches also caused grey spots in peripheral vision)
 - Orbit spins up during the split (reaches cruising speed exactly on arrival), then turns at a calm 30°/s; only the orbit container rotates (the filtered shapes are cached, no per-frame filter work)
 - Words in the centre (Manrope Light, 10% of ring size): "Greetings" → "Welcome"
   - Each rises from 0.45em below while focusing out of a 12px blur (750ms, power3.out), holds 700ms, then lifts 0.3em away blurring to 8px (550ms) as the next rises in (300ms overlap). "Welcome" stays.

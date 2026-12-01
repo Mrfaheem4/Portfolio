@@ -80,16 +80,18 @@
  * 1. A `difference` layer flips everything under it. Its colour is #0a0a0b + #ededed per channel
  *    (#f7f7f8), so the dark background becomes exactly #ededed and the light blobs/words become
  *    exactly #0a0a0b. (Tried and rejected: a warm stone tone — it read as yellow.)
- * 2. A generated concrete slab texture (greyscale, so it can't tint) is multiplied on top: mottling,
- *    grit and pores on the background, while the black ink stays black.
- *    (Tried and rejected: the paper photo texture.)
+ * 2. A flat neutral tone is multiplied on top (× 0.86 on every channel), greying #ededed to
+ *    #cccccc without any tint; black ink stays black.
+ * 3. A subtle grid of grey dots, fading out towards the edges of the screen.
+ *    (Tried and rejected: the paper photo texture · a generated concrete texture.)
  *
  * Both spread as one circle from where the drop landed, so inside it's paper, outside it isn't —
  * contrast never dips (a plain colour crossfade passes through a grey where blobs and background
  * match and the blobs vanish).
  */
 .loader__invert,
-.loader__grain {
+.loader__tone,
+.loader__dots {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -102,10 +104,20 @@
   mix-blend-mode: difference;
 }
 
-/* Generated concrete slab (src/lib/concreteTexture.js), set from JS. Multiply: darkens only. */
-.loader__grain {
-  background-repeat: repeat;
+.loader__tone {
+  background: #dbdbdb; /* 219/255 ≈ 0.86: #ededed → #cccccc */
   mix-blend-mode: multiply;
+}
+
+.loader__dots {
+  --dot-gap: 22px;
+  /* One dot per cell, centred. Multiply keeps them a soft grey on the light side, invisible on black. */
+  background-image: radial-gradient(circle, rgb(10 10 11 / 0.28) 1.1px, transparent 1.6px);
+  background-size: var(--dot-gap) var(--dot-gap);
+  background-position: center;
+  mix-blend-mode: multiply;
+  /* Strongest in the middle, fading out before the edges of the screen. */
+  mask-image: radial-gradient(ellipse 75% 75% at 50% 50%, #000 25%, transparent 100%);
 }
 
 /*
@@ -132,9 +144,18 @@
   fill: currentColor;
 }
 
+/*
+ * The words sit ABOVE the inversion layers, drawn directly in ink on the light side. If they were
+ * inverted with the rest (light text flipped to dark), the browser's edge smoothing would be tuned
+ * for light-on-dark and look choppy after the flip. The inversion circle has already covered the
+ * centre before the first word appears, so they're always on the light side.
+ */
 .loader__welcome {
   position: absolute;
   inset: 0;
+  z-index: 2;
+  color: #0a0a0b;
+  text-rendering: geometricPrecision;
   display: grid;
   place-items: center;
   font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
