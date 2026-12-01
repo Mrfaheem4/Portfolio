@@ -64,6 +64,13 @@ Status: ✅ locked · 🟡 leaning · ⬜ open
 - Number fades + shrinks to 60% over the first 210ms (pulled in with the ring)
 - Droplet (520ms, starts on impact): squash flat (1.45 × 0.62) → hop up 30px stretched (0.94 × 1.08) → land with a smaller squash (1.18 × 0.86) → settle. Squashes against the blob's bottom edge.
 - Then a 300ms beat → exit (placeholder fade)
+
+**Sound** (`public/sound/load_sfx.mp3`, played via `src/lib/loaderSound.js`)
+- The file has two clicks (transients at 24ms and 90ms) + a tail; leading silence, the inaudible tail (<−40dB after ~0.7s) and the trailing silence are cut at playback (no re-encode)
+- Click 1 (24–89ms slice) lands on the collapse impact · Click 2 (88–760ms slice, 180ms fade-out) lands when the droplet comes back down
+- Scheduled on the audio clock from the animations' shared start time, output latency compensated — measured within 0.4ms of the frames
+- Volume 0.35 (dimmed)
+- ⚠️ Browsers block sound until the visitor interacts with the page, so a first visit with no click is silent. Open: add a "sound on" toggle / enter gate, or accept silent-by-default
 - Total loader time is now ~6s
 - Direction: sophisticated and restrained — no flashes, no bouncing
 - Tried and rejected: inverted-colour flash at 100 · bounce (pop/dip/settle)

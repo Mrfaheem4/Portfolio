@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createLoaderSound } from '../lib/loaderSound.js'
 import './Loader.css'
 
 /*
@@ -25,6 +26,7 @@ const COLLAPSE = 420 // ring pulls in on itself until it's a solid blob — star
 const DROP = 520 // the blob lands like a droplet: squash, hop, settle
 const REST_AFTER_DROP = 300 // a beat once the droplet has settled
 const EXIT = 400 // placeholder exit (the real exit is still to be decided)
+const TICK_LOOKAHEAD = 100 // ms: schedule a dial tick this far ahead (more than output latency + a frame)
 const DOT_PX = 28 // diameter of the blob the ring collapses into
 const HOP_PX = 30 // how high the droplet rebounds
 
@@ -34,11 +36,12 @@ const EASE_OUT_CUBIC = 'cubic-bezier(0.33, 1, 0.68, 1)'
 
 // Droplet: every frame uses the same transform list so it interpolates cleanly.
 // Origin is the blob's bottom edge (the "ground"), set before this plays.
+const DROP_LANDS_AT = 0.72 // offset in the droplet where it comes back down (the second click)
 const dropKeyframes = (hop) => [
   { transform: 'translateY(0) scale(1, 1)', easing: EASE_OUT_CUBIC },
   { transform: 'translateY(0) scale(1.45, 0.62)', offset: 0.14, easing: EASE_OUT_CUBIC }, // impact squash
   { transform: `translateY(${-hop}px) scale(0.94, 1.08)`, offset: 0.45, easing: EASE_IN_CUBIC }, // apex, stretched
-  { transform: 'translateY(0) scale(1.18, 0.86)', offset: 0.72, easing: EASE_OUT_CUBIC }, // lands, smaller squash
+  { transform: 'translateY(0) scale(1.18, 0.86)', offset: DROP_LANDS_AT, easing: EASE_OUT_CUBIC }, // lands, smaller squash
   { transform: 'translateY(0) scale(0.97, 1.03)', offset: 0.86, easing: EASE_OUT_CUBIC },
   { transform: 'translateY(0) scale(1, 1)' },
 ]
@@ -117,6 +120,9 @@ export default function Loader({ onDone }) {
       }
     }
 
+    // Created up front so the files are decoding while the counter starts.
+    const sound = createLoaderSound()
+
     let shown = 0 // last progress we painted
     let held = false // true once the curve has been capped while waiting for assets
     let finishFrom = null // { t, p } once we switch to the finishing ease
@@ -148,7 +154,13 @@ export default function Loader({ onDone }) {
       const strokeNow = getComputedStyle(arc).getPropertyValue('--stroke-px').trim()
 
       const pull = { duration: COLLAPSE, easing: EASE_IN_CUBIC, fill: 'forwards' }
-      arc.animate([{ r: RADIUS, '--stroke-px': strokeNow }, { r: rEnd, '--stroke-px': String(outerPx) }], pull)
+      arc.animate(
+        [
+          { r: RADIUS, '--stroke-px': strokeNow },
+          { r: rEnd, '--stroke-px': String(outerPx) },
+        ],
+        pull,
+      )
       num.animate(
         [
           { opacity: 1, transform: 'scale(1)' },
@@ -157,12 +169,46 @@ export default function Loader({ onDone }) {
         { ...pull, duration: COLLAPSE / 2 },
       )
 
-      // Impact → droplet, squashing against the blob's bottom edge.
-      later(() => {
-        ring.style.transformOrigin = `50% calc(50% + ${outerPx}px)`
-        ring.animate(dropKeyframes(HOP_PX), { duration: DROP })
-        later(() => exit(EXIT), DROP + REST_AFTER_DROP)
-      }, COLLAPSE)
+      // Impact → droplet, squashing against the blob's bottom edge. Started now with a delay (not a
+      // timer) so it begins on the exact frame the collapse ends.
+      ring.style.transformOrigin = `50% calc(50% + ${outerPx}px)`
+      const dropping = ring.animate(dropKeyframes(HOP_PX), { duration: DROP, delay: COLLAPSE })
+
+      // Pin every part of this to one explicit start time, so the animations and the sound share a
+      // clock (no waiting on `ready`, which never resolves in a background tab).
+      const t0 = document.timeline.currentTime
+      ;[...arc.getAnimations(), ...num.getAnimations(), dropping].forEach((a) => {
+        if (a.playState === 'running' || a.pending) a.startTime = t0
+      })
+
+      // Click 1 on impact (collapse ends), click 2 when the droplet comes back down.
+      const impactIn = t0 + COLLAPSE - performance.now()
+      sound.clicks(impactIn, impactIn + DROP * DROP_LANDS_AT)
+
+      later(() => exit(EXIT), COLLAPSE + DROP + REST_AFTER_DROP)
+    }
+
+    // Dial ticks on every 10 (10, 20 … 100). While the counter rides the natural curve, each crossing
+    // time is known in advance, so the tick is scheduled on the audio clock slightly ahead and lands
+    // exactly. If the curve is being held for slow assets (or finishing from a hold), the crossing
+    // isn't predictable, so the tick plays the moment the number gets there.
+    let nextTen = 1
+    const dialTicks = (p) => {
+      while (nextTen <= 10) {
+        const target = nextTen / 10
+        // Up to HOLD the curve is never capped; 100 is only certain once assets are ready and unheld.
+        const predictable = !finishFrom && !held && (target <= HOLD || readyAt !== null)
+        if (predictable) {
+          const at = DURATION * (1 - Math.cbrt(1 - target)) // inverse of easeOutCubic
+          const inMs = at - (performance.now() - start)
+          if (inMs > TICK_LOOKAHEAD) return
+          sound.tick(inMs, { final: nextTen === 10 })
+        } else {
+          if (p < target) return
+          sound.tick(0, { final: nextTen === 10 })
+        }
+        nextTen++
+      }
     }
 
     const tick = () => {
@@ -190,9 +236,10 @@ export default function Loader({ onDone }) {
       }
 
       paint(p)
+      dialTicks(p)
 
       if (p >= 1) {
-        // 100 → swell (grows; digits bold, ring thin — then all back to rest) → beat → exit
+        // 100 → swell (grows; digits bold, ring thin — then all back to rest) → collapse → droplet → exit
         const stroke = getComputedStyle(arcRef.current).getPropertyValue('--stroke-px').trim()
         ringRef.current.animate(swell('transform', 'scale(1)', SCALE_PEAK), { duration: SWELL })
         countRef.current.animate(swell('fontWeight', WEIGHT, WEIGHT_PEAK), { duration: SWELL })
@@ -209,6 +256,8 @@ export default function Loader({ onDone }) {
       cancelled = true
       cancelAnimationFrame(raf)
       timers.forEach(clearTimeout)
+      // Safe: unmount comes after the exit, by which point click 2's tail has finished.
+      sound.close()
     }
   }, [onDone])
 
