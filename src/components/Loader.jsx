@@ -84,6 +84,7 @@ const ORBIT_DEG_PER_S = 30 // one turn every 12s: calm
 // During the split the colours turn: background to light, blobs and words to dark (see .loader__invert).
 const INVERT_EASE = 'power2.inOut'
 const INVERT_SPAN = 0.8 // × SPLIT: the inversion has covered the screen before the blobs arrive
+const DOTS_IN = 600 // the dot grid fades in as the inversion finishes spreading
 // Goo: blur (viewBox units, 100 = ring size). Small at rest so the hand-off blob keeps its exact size,
 // larger mid-split so the necks between blobs stretch further before they snap.
 const GOO_BLUR_REST = 1.4
@@ -136,7 +137,6 @@ export default function Loader({ onDone }) {
   const gooBlurRef = useRef(null)
   const welcomeRef = useRef(null)
   const invertRef = useRef(null)
-  const toneRef = useRef(null)
   const dotsRef = useRef(null)
 
   useEffect(() => {
@@ -148,7 +148,6 @@ export default function Loader({ onDone }) {
     const gooBlur = gooBlurRef.current
     const welcome = welcomeRef.current
     const invert = invertRef.current
-    const tone = toneRef.current
     const dots = dotsRef.current
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -327,18 +326,18 @@ export default function Loader({ onDone }) {
       // Colours turn as the blobs move: the inversion spreads as a circle from where the drop landed,
       // out past the corners of the screen. It outruns the blobs, so they're inside it (fully dark)
       // almost from the start — one gesture with the split.
+      // A real circle scaled up from nothing (GPU-only, no per-frame repaint), sized to just cover
+      // the screen's corners at full scale.
       const corner = Math.hypot(root.clientWidth, root.clientHeight) / 2
+      invert.style.setProperty('--invert-size', `${Math.ceil(corner * 2) + 2}px`)
       t.fromTo(
-        [invert, tone, dots],
-        { clipPath: 'circle(0px at 50% 50%)' },
-        {
-          clipPath: `circle(${Math.ceil(corner)}px at 50% 50%)`,
-          duration: sec(SPLIT * INVERT_SPAN),
-          ease: INVERT_EASE,
-          immediateRender: false,
-        },
+        invert,
+        { scale: 0 },
+        { scale: 1, duration: sec(SPLIT * INVERT_SPAN), ease: INVERT_EASE, immediateRender: false },
         sec(AT_SPLIT),
       )
+      // The dots fade in (opacity, GPU-only) as the inversion finishes spreading.
+      t.to(dots, { opacity: 1, duration: sec(DOTS_IN), ease: 'power1.out' }, sec(AT_SPLIT + SPLIT * INVERT_SPAN * 0.6))
 
       // More goo while they're close (longer necks), back to rest once they've separated.
       t.to(gooBlur, { attr: { stdDeviation: GOO_BLUR_SPLIT }, duration: sec(SPLIT * 0.4), ease: 'sine.inOut' }, sec(AT_SPLIT))
@@ -480,10 +479,12 @@ export default function Loader({ onDone }) {
           </span>
         </span>
         <div ref={orbitRef} className="loader__orbit">
-          {/* 100-unit viewBox over the ring box; the centre (50, 50) is where the blob lands. */}
+          {/* 100-unit viewBox over the ring box; the centre (50, 50) is where the blob lands. The filter
+              area is fitted to the blobs (orbit 43 + radius 12, plus ~3× the blur): the blur is
+              recomputed every frame while they move, so every unit of area costs. */}
           <svg className="loader__goo" viewBox="0 0 100 100">
             <defs>
-              <filter id="loader-goo" filterUnits="userSpaceOnUse" x="-25" y="-25" width="150" height="150">
+              <filter id="loader-goo" filterUnits="userSpaceOnUse" x="-14" y="-14" width="128" height="128">
                 <feGaussianBlur ref={gooBlurRef} in="SourceGraphic" stdDeviation={GOO_BLUR_REST} />
                 {/* Alpha × 6 − 2.4: the edge sits at ~40% coverage (overlapping blurs pass it → liquid
                     necks), with a gentle ramp so the edge is soft (~2–3px) rather than cut. */}
@@ -504,7 +505,6 @@ export default function Loader({ onDone }) {
         ))}
       </div>
       <div ref={invertRef} className="loader__invert" />
-      <div ref={toneRef} className="loader__tone" />
       <div ref={dotsRef} className="loader__dots" />
     </div>
   )

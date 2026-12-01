@@ -75,42 +75,47 @@
 }
 
 /*
- * Colour inversion during the split, to stone paper with near-black ink.
+ * Colour inversion during the split: dark → grey #cccccc with near-black ink.
  *
- * 1. A `difference` layer flips everything under it. Its colour is #0a0a0b + #ededed per channel
- *    (#f7f7f8), so the dark background becomes exactly #ededed and the light blobs/words become
- *    exactly #0a0a0b. (Tried and rejected: a warm stone tone — it read as yellow.)
- * 2. A flat neutral tone is multiplied on top (× 0.86 on every channel), greying #ededed to
- *    #cccccc without any tint; black ink stays black.
- * 3. A subtle grid of grey dots, fading out towards the edges of the screen.
- *    (Tried and rejected: the paper photo texture · a generated concrete texture.)
+ * One `difference` circle flips everything under it. Its colour is #cccccc + #0a0a0b per channel
+ * (#d6d6d7), so the dark background becomes exactly #cccccc and the light #ededed blobs become
+ * #171716 (near-black). It spreads from where the drop landed, so inside it's inverted, outside it
+ * isn't — contrast never dips (a plain colour crossfade passes through a grey where blobs and
+ * background match and the blobs vanish).
  *
- * Both spread as one circle from where the drop landed, so inside it's paper, outside it isn't —
- * contrast never dips (a plain colour crossfade passes through a grey where blobs and background
- * match and the blobs vanish).
+ * Performance: it's a real circle that grows by `transform: scale`, so the GPU just enlarges an
+ * image it already has — no repaint per frame. (It used to be clip-path on three full-screen blended
+ * layers, which repainted all of them every frame and lagged.) Size is set from JS to cover the
+ * screen's corners at scale 1.
+ *
+ * (Tried and rejected: a warm stone tone — read as yellow · the paper photo texture · a generated
+ * concrete texture.)
  */
-.loader__invert,
-.loader__tone,
-.loader__dots {
+.loader__invert {
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 50%;
+  width: var(--invert-size, 200vmax);
+  height: var(--invert-size, 200vmax);
+  margin: calc(var(--invert-size, 200vmax) / -2) 0 0 calc(var(--invert-size, 200vmax) / -2);
   z-index: 1;
-  clip-path: circle(0px at 50% 50%);
+  border-radius: 50%;
+  background: #d6d6d7;
+  mix-blend-mode: difference;
+  transform: scale(0);
+  will-change: transform;
   pointer-events: none;
 }
 
-.loader__invert {
-  background: #f7f7f8;
-  mix-blend-mode: difference;
-}
-
-.loader__tone {
-  background: #dbdbdb; /* 219/255 ≈ 0.86: #ededed → #cccccc */
-  mix-blend-mode: multiply;
-}
-
+/*
+ * Subtle grey dots, fading out towards the edges of the screen. Static (rasterised once); it fades
+ * in by opacity once the inversion has spread, which the GPU handles without repainting.
+ */
 .loader__dots {
   --dot-gap: 22px;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   /* One dot per cell, centred. Multiply keeps them a soft grey on the light side, invisible on black. */
   background-image: radial-gradient(circle, rgb(10 10 11 / 0.28) 1.1px, transparent 1.6px);
   background-size: var(--dot-gap) var(--dot-gap);
@@ -118,6 +123,9 @@
   mix-blend-mode: multiply;
   /* Strongest in the middle, fading out before the edges of the screen. */
   mask-image: radial-gradient(ellipse 75% 75% at 50% 50%, #000 25%, transparent 100%);
+  opacity: 0;
+  will-change: opacity;
+  pointer-events: none;
 }
 
 /*

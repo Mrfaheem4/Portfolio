@@ -76,11 +76,14 @@ Status: ✅ locked · 🟡 leaning · ⬜ open
 - Colour inversion during the split: background → #ededed, blobs + words → #0a0a0b
   - Spreads as a circle from where the drop landed (880ms, power2.inOut), out past the screen corners; it outruns the blobs, so they turn dark almost at once
   - Done with a `difference` layer of #f7f7f8 (= #0a0a0b + #ededed), so the inverted colours land exactly on the palette
-  - Light side is a flat neutral grey, #cccccc (a multiply layer of #dbdbdb, × 0.86 on every channel — no tint)
-  - Subtle grey dot grid on it: 22px spacing, ~1px dots at 28% ink (multiply), strongest in the middle and fading out towards the screen edges (radial mask). Spreads with the same circle.
+  - Light side is a flat neutral grey, #cccccc: one `difference` circle of #d6d6d7 (= #cccccc + #0a0a0b) gives the grey directly; blobs come out #171716 (near-black)
+  - Performance: the circle is a real element grown with `transform: scale` (GPU-only, no repaint). It used to be clip-path on three full-screen blended layers, which repainted them every frame and lagged badly during the split.
+  - Subtle grey dot grid: 22px spacing, ~1px dots at 28% ink (multiply), strongest in the middle and fading out towards the screen edges (radial mask). Static; fades in by opacity (600ms) as the inversion finishes spreading.
+  - Goo filter area fitted tightly to the blobs (its blur is recomputed every frame during the split)
   - Tried and rejected: a straight colour crossfade — mid-way the background and blobs are the same grey and the blobs vanish · a warm stone background (#e4e2dd) — read as yellow · the paper photo texture — looked bad · the concrete photo as-is — 8MB, too heavy · a generated concrete texture — removed in favour of the dots (its large soft patches also caused grey spots in peripheral vision)
 - Orbit spins up during the split (reaches cruising speed exactly on arrival), then turns at a calm 30°/s; only the orbit container rotates (the filtered shapes are cached, no per-frame filter work)
 - Words in the centre (Manrope Light, 10% of ring size): "Greetings" → "Welcome"
+  - Words are drawn above the inversion layers directly in #0a0a0b (not inverted with everything else — the flipped edge smoothing looked choppy); once settled they carry no filter and no 3D transform, so they render as crisp normal text
   - Each rises from 0.45em below while focusing out of a 12px blur (750ms, power3.out), holds 700ms, then lifts 0.3em away blurring to 8px (550ms) as the next rises in (300ms overlap). "Welcome" stays.
 - Then a 1.2s hold → exit (placeholder fade; the orbit keeps turning through it)
 - Total: ~6.2s after 100 (~9.5s overall) — long; revisit once the hero exists
@@ -113,11 +116,36 @@ Status: ✅ locked · 🟡 leaning · ⬜ open
 - Reduced motion: no ring animation, short fade only
 
 **Exit**
-- ⬜ Needed: a transition from the orbiting blobs + "Welcome" (now on light) into the main site — design it with the hero
-  - Note: the placeholder fade currently goes from the light screen back to the dark page, which jars until this exists
+- 🟡 Hand-off to the hero: the loader fades out over a hero with the identical background (#cccccc + dots), so only the blobs and "Welcome" fade; the hero's rig then draws in. Could get a more designed transition later.
 - Currently a placeholder fade after the droplet settles (tried and rejected: portal opening)
 
-### Hero ⬜ — next up
+### Hero — v1 🟡 (built, under review)
+**Concept:** "Hello" measured by a rig — four full-screen dashed lines hugging the word's box, with live px labels.
+
+**Visual**
+- Background continues the loader's end: #cccccc + the same fading dot grid → the loader's fade-out reveals an identical background (only blobs + "Welcome" disappear)
+- "Hello": Manrope 700, −0.045em tracking, `clamp(96px, 21vw, 360px)` (spans ~half the screen)
+- Rig: 1px dashed lines (5px dash / 5px gap, ink at 70%), full-screen; the box hugs the real ink: advance width × (tallest ascender → lowest overshoot), measured from the glyphs. With only the H it's the cap height; as "ello" is uncovered it eases out to the l's tops and the round letters' bottoms (a cap-height box let them poke through)
+  - Web-dev tokens ride along the lines between the dashes: `X`, `</>`, `O`, `<br/>` (10px monospace, the dash breaks behind each)
+  - The dashes + tokens travel continuously (~34px/s, seamless 480px loop), clockwise around the box: top → right, right → down, bottom → left, left → up. GPU-only (a strip sliding inside each line); vertical lines carry the tokens turned sideways. Reduced motion: still.
+- Labels: 11px Manrope, tabular figures, ink at 70%, on a grey backing so they stay legible as tokens pass — width above the top line by the right edge, height beside the left line, centred
+
+**Motion** (`src/components/Hero.jsx`, starts when the loader has gone)
+1. Lines draw out from the centre as one horizontal + one vertical crossing (600ms, power3.out) — by unmasking, not scaling (scaling would squash the tokens)
+2. H grows from 0 to full size; the lines split apart hugging its box, labels count live (1000ms, expo.out)
+3. Spread: the whole rig glides left while the right line sweeps on like a cursor, uncovering "ello" in reading order; box widens, labels count; "Hello" lands exactly centred (600ms, power3.inOut — was 1000ms, too slow)
+4. Waving hand (`src/components/WaveHand.jsx`): the user's traced SVG (`src/assets/wave-hand.svg`, a cartoon glove with motion lines), drawn inline in ink (currentColor), paths read straight from the file
+   - Size + place, like the reference: ~0.38× cap height (~92px on a 1600px screen), its lower-left just outside the box's top-right corner, resting across the top line; follows the rig; clamped to stay on screen (with room for the wave's tilt)
+   - Once "Hello" lands: pops in from the wrist (360ms, opacity + scale 0.85 → 1), then **one wave** and stops — tilt 18°, back to −10°, settle upright (1.1s, once). Reduced motion: just appears.
+- Tried and removed: other hand art — cartoon 3-finger, dot-matrix, and ASCII drawings from the user's `ascii-art*.txt` (as text, then as SVG pixels); a looping energetic shake (too violent); an ASCII hand by spon in the bottom-left corner.
+- Everything derives from three 0→1 values (draw, scale, spread) each frame, so lines, labels and letters can't disagree; distances re-derive from measurements, so resizing keeps it centred
+- Lines and letters move by transform only
+- Reduced motion: final state, no animation
+- Tried and rejected: "ello" sliding out from behind the H as one strip — read as "Hlo" mid-way
+
+**Open**
+- ⬜ More fun things on the rig (colour trail, …)
+- ⬜ What comes after the intro (scroll, nav, rest of the hero)
 ### Nav ⬜
 ### Project list / cards ⬜
 ### Project page layout ⬜
