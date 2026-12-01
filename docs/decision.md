@@ -60,18 +60,51 @@ Status: ✅ locked · 🟡 leaning · ⬜ open
 - Reduced motion: no swell
 
 **Collapse → droplet**
-- Collapse (420ms, ease-in cubic — accelerates like gravity): ring radius shrinks while the stroke thickens until the hole closes → a solid 28px blob at the centre
-- Number fades + shrinks to 60% over the first 210ms (pulled in with the ring)
+- Built on one GSAP timeline (collapse + droplet), driven from the wall clock so it can't drift from the sound
+- Collapse (520ms, quadratic ease-in — accelerates like gravity): ring radius shrinks while the stroke thickens until the hole closes → a solid 28px blob at the centre
+  - Smoothness: the old cubic curve jumped 20px+ per frame at the end, which strobed into a "trail of rings". Now max ~11px/frame, plus motion blur proportional to speed (up to ~2.5px, zero when slow)
+- Number fades + shrinks to 60% over the first 260ms (pulled in with the ring)
 - Droplet (520ms, starts on impact): squash flat (1.45 × 0.62) → hop up 30px stretched (0.94 × 1.08) → land with a smaller squash (1.18 × 0.86) → settle. Squashes against the blob's bottom edge.
-- Then a 300ms beat → exit (placeholder fade)
+- Then a 120ms beat → split
 
-**Sound** (`public/sound/load_sfx.mp3`, played via `src/lib/loaderSound.js`)
-- The file has two clicks (transients at 24ms and 90ms) + a tail; leading silence, the inaudible tail (<−40dB after ~0.7s) and the trailing silence are cut at playback (no re-encode)
-- Click 1 (24–89ms slice) lands on the collapse impact · Click 2 (88–760ms slice, 180ms fade-out) lands when the droplet comes back down
-- Scheduled on the audio clock from the animations' shared start time, output latency compensated — measured within 0.4ms of the frames
-- Volume 0.35 (dimmed)
+**Split → orbit → words**
+- The settled blob pulls apart into 5 gooey blobs (SVG goo filter: blur + hard alpha threshold, so close blobs merge into liquid necks that stretch and snap)
+  - Split 1100ms, power3.inOut; per-blob start offsets 0/55/20/85/40ms (fluid tear), all arrive together
+  - Goo blur rises mid-split (longer necks) and settles back once separated
+  - Each blob grows to 12% of the ring size in radius (48px on a 400px ring) and settles on an orbit at 43% of the ring size, clear of the words
+- Blob edges are soft (~2–3px roll-off) rather than cut: goo threshold alpha × 6 − 2.4
+- Colour inversion during the split: background → #ededed, blobs + words → #0a0a0b
+  - Spreads as a circle from where the drop landed (880ms, power2.inOut), out past the screen corners; it outruns the blobs, so they turn dark almost at once
+  - Done with a `difference` layer of #f7f7f8 (= #0a0a0b + #ededed), so the inverted colours land exactly on the palette
+  - Concrete slab texture on the light side, generated in code (`src/lib/concreteTexture.js`, no photo): SVG noise layers multiplied together — large soft mottling, mid-size patches, sandy grit, sparse pores. Greyscale (no tint), multiply blend (darkens only, black ink unaffected), seamless 1000px tile, <2KB. Tones matched by eye to `public/concrete.jpg`. Spreads with the same circle.
+    - Overall tone: neutral concrete grey, averaging #cccccc on screen (tone 0.93, equal on all channels — no tint)
+    - Large soft layers (mottling, patches) kept nearly flat: stronger, they showed up as grey spots in peripheral vision that vanished when looked at. Fine grit + pores carry the concrete look instead.
+  - Tried and rejected: a straight colour crossfade — mid-way the background and blobs are the same grey and the blobs vanish · a warm stone background (#e4e2dd) — read as yellow · the paper photo texture — looked bad · the concrete photo as-is — 8MB, too heavy for a loader
+- Orbit spins up during the split (reaches cruising speed exactly on arrival), then turns at a calm 30°/s; only the orbit container rotates (the filtered shapes are cached, no per-frame filter work)
+- Words in the centre (Manrope Light, 10% of ring size): "Greetings" → "Welcome"
+  - Each rises from 0.45em below while focusing out of a 12px blur (750ms, power3.out), holds 700ms, then lifts 0.3em away blurring to 8px (550ms) as the next rises in (300ms overlap). "Welcome" stays.
+- Then a 1.2s hold → exit (placeholder fade; the orbit keeps turning through it)
+- Total: ~6.2s after 100 (~9.5s overall) — long; revisit once the hero exists
+
+**Sync under lag** (`src/lib/loaderClock.js` + `src/lib/loaderSound.js`)
+- Rule: sound plays exactly when its moment is on screen — not before, not after — even if the site lags
+- One master clock drives the counter, ring, swell, collapse, droplet and every sound (one GSAP timeline after 100, scrubbed by the clock)
+- On a stall (frame gap > 50ms: busy main thread, slow device, background tab) the clock pauses instead of jumping; the animation resumes where it was
+- Sounds are cued in loader time and handed to the audio hardware only ~1.5 frames before they're heard; after a stall, anything not yet started is cancelled and rescheduled
+- Timed to pixels and speakers: snapped to the frame that will show the moment, + one frame of display latency, mapped through the audio output timestamp
+- Limit: if the page freezes completely in the last ~70ms before a sound (output latency + lookahead), that sound is already committed to the speakers; the picture then jumps to its moment on the first frame after the freeze
+- In a background tab the loader waits (paused) and continues when the tab is visible
+- Measured (60fps, with injected 250ms and 300ms freezes): ticks, impact and landing within ~1ms of their frames; occasional ±1 frame from frame-timing jitter
+
+**Sound** (played via `src/lib/loaderSound.js`; clips are cut at playback, no re-encode)
+- Dial tick (`dial_sfx.mp3`, one tick at 24ms, cut at ~230ms): on every 10 (10 → 100)
+  - Ticks follow the counter's curve, so they slow down like a heavy dial settling (~120ms apart at first, ~1.5s before 100)
+  - Every tick's moment is known in loader time (10–90 always cross on the curve; 100 once readiness is known), so all are cued on the clock
+  - Each tick varies ±2% pitch, ±1.5dB level so ten ticks don't sound mechanical; the 100 tick is the final detent (deeper, ×0.88 pitch, a little louder)
+- Collapse clicks (`load_sfx.mp3`, transients at 24ms and 90ms): click 1 (24–89ms slice) on the collapse impact · click 2 (88–760ms slice, 180ms fade-out) when the droplet comes back down
+- Audio files start downloading with the app bundle, before the loader mounts (the first tick is due ~110ms in)
+- Volumes: ticks 0.3 · collapse clicks 0.35 (dimmed)
 - ⚠️ Browsers block sound until the visitor interacts with the page, so a first visit with no click is silent. Open: add a "sound on" toggle / enter gate, or accept silent-by-default
-- Total loader time is now ~6s
 - Direction: sophisticated and restrained — no flashes, no bouncing
 - Tried and rejected: inverted-colour flash at 100 · bounce (pop/dip/settle)
 
@@ -81,7 +114,8 @@ Status: ✅ locked · 🟡 leaning · ⬜ open
 - Reduced motion: no ring animation, short fade only
 
 **Exit**
-- 🟡 The droplet blob is a natural hand-off point to the hero (e.g. the dot becomes a cursor or an element in the hero) — decide when the hero is designed
+- ⬜ Needed: a transition from the orbiting blobs + "Welcome" (now on light) into the main site — design it with the hero
+  - Note: the placeholder fade currently goes from the light screen back to the dark page, which jars until this exists
 - Currently a placeholder fade after the droplet settles (tried and rejected: portal opening)
 
 ### Hero ⬜ — next up

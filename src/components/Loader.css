@@ -56,7 +56,7 @@
   }
 }
 
-.loader__ring svg {
+.loader__ring > svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -72,6 +72,85 @@
   stroke-linecap: butt;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
+}
+
+/*
+ * Colour inversion during the split, to stone paper with near-black ink.
+ *
+ * 1. A `difference` layer flips everything under it. Its colour is #0a0a0b + #ededed per channel
+ *    (#f7f7f8), so the dark background becomes exactly #ededed and the light blobs/words become
+ *    exactly #0a0a0b. (Tried and rejected: a warm stone tone — it read as yellow.)
+ * 2. A generated concrete slab texture (greyscale, so it can't tint) is multiplied on top: mottling,
+ *    grit and pores on the background, while the black ink stays black.
+ *    (Tried and rejected: the paper photo texture.)
+ *
+ * Both spread as one circle from where the drop landed, so inside it's paper, outside it isn't —
+ * contrast never dips (a plain colour crossfade passes through a grey where blobs and background
+ * match and the blobs vanish).
+ */
+.loader__invert,
+.loader__grain {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  clip-path: circle(0px at 50% 50%);
+  pointer-events: none;
+}
+
+.loader__invert {
+  background: #f7f7f8;
+  mix-blend-mode: difference;
+}
+
+/* Generated concrete slab (src/lib/concreteTexture.js), set from JS. Multiply: darkens only. */
+.loader__grain {
+  background-repeat: repeat;
+  mix-blend-mode: multiply;
+}
+
+/*
+ * Final stage: the blob splits into five gooey blobs orbiting the centre, with "Welcome" inside.
+ * The goo is an SVG filter (blur, then a hard alpha threshold) so nearby blobs merge into liquid
+ * necks. Once they've separated only .loader__orbit rotates — the filtered shapes don't change, so
+ * the browser keeps the filtered result as a layer and just turns it (no per-frame filter work).
+ */
+.loader__orbit {
+  position: absolute;
+  inset: 0;
+  visibility: hidden; /* shown at the hand-off from the droplet */
+  will-change: transform; /* keeps the expensive filtered paint cached while it rotates */
+}
+
+.loader__goo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.loader__goo circle {
+  fill: currentColor;
+}
+
+.loader__welcome {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-size: calc(var(--ring) * 0.1px);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.loader__welcome > span {
+  grid-area: 1 / 1; /* words stack in the same spot so they can cross over */
+  display: block;
+  opacity: 0; /* each is revealed in turn once the blobs have cleared the centre */
+  margin-inline-end: 0.02em; /* pay back trailing letter-spacing so the ink is centred */
+  text-box: trim-both cap alphabetic;
 }
 
 .loader__count {
