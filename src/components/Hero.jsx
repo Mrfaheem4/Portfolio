@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
-import WaveHand from './WaveHand.jsx'
 import LogoLoop from './LogoLoop.jsx'
 import { createRatchet, ratchetVoice, ratchetLock, RATCHET_NOTCHES, RATCHET_MIN_GAP } from '../lib/ratchetSound.js'
+import { Laptop } from '@lucasmarkes/hairline/react'
+import { UPM, CAP_HEIGHT, GLYPHS } from './faheemOutline.js'
 import './Hero.css'
 
 /*
@@ -15,11 +16,11 @@ import './Hero.css'
  * "Hello" lands centred. As "ello" starts, the colours flip (dark → light), and a short gold trail
  * follows the H while it moves.
  *
- * Then the introduction: the view pulls back to make room, and "I’m" and "Faheem" — each in a rig
- * of its own — drop into the row one after the other. Each lands on the bottom line, which sags under
- * it (the top line flexes with it) while the tools strip shakes, and its rig merges into the Hello rig.
- * Faheem's landing knocks "Hello I’m" up into the top-left, small, and "Faheem" takes the big line
- * below, one rig around both.
+ * Then the introduction: the view pulls back to make room, and "I’m", in a rig of its own, drops
+ * into the row. It lands on the bottom line, which sags under it (the top line flexes with it), and
+ * its rig merges into the Hello rig. "Hello I’m" then rises into the top-left, small, and "Faheem" is
+ * drawn on the big line below it, CAD-style (outlines, anchor points, dimensions), then filled; one
+ * rig around both.
  *
  * Everything is derived from a few 0 → 1 values per frame, so the lines, labels and letters can't
  * disagree. The introduction's words are laid out once in "world" space (the screen as "Hello"
@@ -46,13 +47,6 @@ const LINE_HALF = 7 // half of --rig-thick: lines are placed by their centre
 const TOKENS = ['X', '</>', 'O', '<br/>']
 // Enough pattern runs (480px each) to cover a 4K-wide screen plus one run of travel.
 const RUNS = 10
-// The waving hand sits on the box's top-right corner, like the reference: about a third of the
-// cap height, its lower-left tucked just outside the corner, resting across the top line.
-const HAND_SIZE = 0.38 // height, × cap height
-const HAND_GAP = 0.06 // × its size: gap right of the right line
-const HAND_RISE = 0.72 // × its size: how much of it sits above the top line
-const HAND_EDGE = 12 // px it keeps clear of the screen's right edge…
-const HAND_SWING_ROOM = 0.2 // …plus this × its size, so it stays on screen at the wave's peak tilt
 
 // Colour flip as "ello" is about to enter: the inversion spreads from the centre over this long.
 const INVERT = 700
@@ -69,12 +63,14 @@ const TRAIL = [
 const TRAIL_FULL_AT = 24 // px a copy must be behind the H to show at full strength
 // While the H grows the gold copies sit on top of it (a gold echo of the growth). Once "ello" starts
 // appearing they go behind the H — under the colour flip — so inside the spreading circle they show
-// the colour the flip turns back into gold: #f7f7f8 − #e8b730 = #0f40c8.
+// the colour the flip turns back into gold: #fdfbf7 − #e8b730 = #1544c7.
 const TRAIL_GOLD = '#e8b730'
-const TRAIL_GOLD_UNDER_FLIP = '#0f40c8'
-const H_INK = '#ededed' // the H's colour before the flip (the bitmap is only shown until it settles)
+const TRAIL_GOLD_UNDER_FLIP = '#1544c7'
+const H_INK = '#f3f1ec' // the H's colour before the flip (the bitmap is only shown until it settles)
 
 // The tools strip along the bottom, in each logo's own colours; its name shows on hover.
+// Off on the landing page for now — kept, so it can come back (here or elsewhere) by flipping this.
+const SHOW_STACK = false
 const STACK = [
   ['react', 'React'],
   ['typescript', 'TypeScript'],
@@ -97,16 +93,15 @@ const STACK = [
 ].map(([file, title]) => ({ src: `/icons/${file}.svg`, alt: title, title }))
 
 // ── The introduction: "I’m" and "Faheem" drop into the rig (seconds) ────────────────────────────
-const BEAT = 0.5 // one even rhythm: "Hello" lands → "I’m" lands → "Faheem" lands, this far apart
+const BEAT = 0.5 // one even rhythm: "Hello" lands → "I’m" lands this far after
 const ROOM = 0.55 // the view pulls back so the whole row fits
 const DROP = 0.38 // a fall, accelerating (DROP_AT + DROP = BEAT)
 const DROP_AT = BEAT - DROP // "I’m" starts falling this long after "Hello" lands…
-const NEXT_DROP = BEAT - DROP // …and "Faheem" this long after "I’m" lands (each fall is DROP)
 const MERGE = 0.45 // the landed word's rig merges into the main one
-const SETTLE_HOLD = 0.06 // after "Faheem" lands (the sag just showing), the knock-on begins
-const SETTLE = 0.6 // "Hello I’m" is knocked up into the top-left, small
-const PLACE_AT = 0.2 // after the knock-on starts, "Faheem" glides into place below it…
-const PLACE = 1.0 // …over this long, smoothly — no snap, no recoil
+const RISE_AT = 0.45 // after "I’m" lands (its sag settled), "Hello I’m" rises to the top-left…
+const RISE = 0.9 // …over this long, shrinking, as the view settles on the final framing
+const BUILD_AT = 0.3 // after the rise starts, "Faheem" starts being drawn beneath it
+const BUILD_MERGE = 0.8 // the main rig grows to take in "Faheem" as it's drawn
 const SAG_DEPTH = 0.12 // how far the bottom line sags on impact, × the box height
 const SAG_SPREAD = 0.85 // width of the sag, × the landing word's width
 const TOP_FLEX = 0.3 // the top line flexes with it, this much
@@ -115,11 +110,42 @@ const LINE_GAP = 0.22 // between "Hello" and "I’m Faheem", × cap height
 const WORD_SPACE = 0.24 // em
 const LOCAL_OVERHANG = 0.35 // a word rig's lines run past its box by this × the box height
 const FIT_W = 0.8 // the framed text spans at most this much of the screen's width…
-const FIT_TOP = 0.15 // …and keeps this much of its height clear above (labels, the hand)
+const FIT_TOP = 0.26 // …and keeps this much of its height clear above and below (the spec sheets)
 const SEGMENTS = 24 // the bendable top/bottom lines are made of this many short pieces
 const SEG_RUNS = 3 // pattern runs per piece (a piece is ≤ 1/24 of the screen, plus travel)
 const RIG_PERIOD = 480 // px, = --rig-period in Hero.css
 const WORDS = ['im', 'fa']
+// The spec sheets above and below the name: short engineering tags, in groups (blank line between).
+const META_TOP = [['01', 'SOFTWARE_ENGINEER', 'FULL_STACK', 'TYPE_SAFE'], ['CLEAN_ARCHITECTURE']]
+const META_BOTTOM = [['SCALABLE_SYSTEMS', 'INTERFACE_ENGINEERING', 'PERFORMANCE_FIRST'], ['BUILD', 'TEST', 'DEPLOY', '02']]
+const META_GAP = 22 // px between a sheet and the rig's line
+// "Faheem" is drawn as a vector under construction (outlines + anchor points, like a pen-tool shape).
+const FA_TEXT = 'Faheem'
+// It doesn't fall: it's drawn in place under "Hello I’m". First its outline, anchors and dimensions
+// (going in), then it fills as the dimensions draw back (coming out), letter by letter, left to right.
+const HOLLOW = 1.0 // s: going in, first letter to last
+const HOLD = 0.35 // s: held hollow, fully dimensioned
+const FILL = 1.1 // s: coming back out
+const FILL_EACH = 0.45 // of each phase: one letter's own part (the rest is the stagger)
+const CONSTRUCT = HOLLOW + HOLD + FILL // s: the whole drawing
+// Its drawing carries dimensions, like a CAD sheet (in font units, so they scale with the word;
+// the numbers are kept at a fixed size on screen).
+const X_HEIGHT = -Math.min(...GLYPHS.m.anchors.map(([, y]) => y)) // the top of the m
+const DIM_BELOW = 300 // the letters' widths: this far under the baseline
+const DIM_SIDE = 260 // the heights: this far out from the word
+const TICK = 55 // half the length of a dimension's end slash
+const DIM_TEXT = 10 // px on screen
+const SVG_NS = 'http://www.w3.org/2000/svg'
+const clamp01 = (v) => Math.min(1, Math.max(0, v))
+const seg = (v, a, b) => clamp01((v - a) / (b - a)) // v's progress through [a, b]
+const ease = (v) => v * v * (3 - 2 * v) // smoothstep: eases in and out
+// The figure (a Hairline line drawing) lands last, beside the name, on the same beat.
+const FIG_HEIGHT = 1.0 // × the name block's height
+const FIG_GAP = 0.35 // between "Faheem" and the figure, × cap height
+const FIG_ASPECT = 1.25 // Hairline figures draw at 5:4
+// The drawing sits inside its 5:4 frame with margins (measured from the Laptop, lid included): the
+// rig measures and lands the drawing itself, not the frame.
+const FIG_INK = { l: 0.14, t: 0.13, r: 0.22, b: 0.1 }
 const SIDES = ['top', 'bottom', 'left', 'right']
 
 const mix = (a, b, t) => a + (b - a) * t
@@ -131,7 +157,10 @@ const mixCam = (a, b, t) => ({
   sy: mix(a.sy, b.sy, t),
 })
 
-export default function Hero({ play = true }) {
+export default function Hero({ play = true, onIntroDone }) {
+  // Read through a ref, so a new callback from the parent never restarts the animation.
+  const onIntroDoneRef = useRef(onIntroDone)
+  onIntroDoneRef.current = onIntroDone
   const rootRef = useRef(null)
   const hRef = useRef(null)
   const glyphRef = useRef(null)
@@ -140,14 +169,21 @@ export default function Hero({ play = true }) {
   const lineRefs = useRef({})
   const labelWRef = useRef(null)
   const labelHRef = useRef(null)
-  const handRef = useRef(null)
   const invertRef = useRef(null)
   const trailRefs = useRef([])
   const imRef = useRef(null)
   const faRef = useRef(null)
-  const localRefs = useRef({ im: {}, fa: {} }) // each word's own rig: { top, bottom, left, right }
+  const constructRef = useRef(null)
+  const localRefs = useRef({ im: {}, fa: {}, fig: {} }) // each word's own rig: { top, bottom, left, right }
   const bendRefs = useRef({}) // the bendable copies of the top/bottom lines
   const stackRef = useRef(null)
+  const figRef = useRef(null)
+  const shadowRef = useRef(null)
+  const gridRef = useRef(null)
+  const metaTopRef = useRef(null)
+  const metaBottomRef = useRef(null)
+  const glowRef = useRef(null)
+  const [figLive, setFigLive] = useState(false) // landed: the figure walks through its motion on its own
   const [settled, setSettled] = useState(false) // the intro has finished: bring in the tools strip
 
   useEffect(() => {
@@ -159,21 +195,51 @@ export default function Hero({ play = true }) {
     const { top, bottom, left, right } = lineRefs.current
     const labelW = labelWRef.current
     const labelH = labelHRef.current
-    const hand = handRef.current
-    const handBox = hand.firstElementChild.viewBox.baseVal
-    const handAspect = handBox && handBox.height ? handBox.width / handBox.height : 1
     const invert = invertRef.current
     const trail = trailRefs.current // [{ el, gold, flip }]
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const wordEls = { im: imRef.current, fa: faRef.current }
+    const construct = constructRef.current
+    const letterEls = [...construct.querySelectorAll('.construct__letter')].map((g) => ({
+      g,
+      fill: g.querySelector('.construct__fill'),
+      frame: g.querySelector('.construct__frame'),
+      dims: g.querySelector('.construct__dims'),
+      anchor: g.querySelector('.construct__anchor'),
+      anchorIn: g.querySelector('.construct__anchor-in'),
+    }))
+    const figEl = figRef.current
+    const shadowEl = shadowRef.current
+    // Once the landing is complete: the dot floor comes up, and the nav comes in.
+    const introDone = () => {
+      gridRef.current?.classList.add('is-on')
+      metaTopRef.current?.classList.add('is-on')
+      metaBottomRef.current?.classList.add('is-on')
+      onIntroDoneRef.current?.()
+    }
     const locals = localRefs.current
     const bend = bendRefs.current
     const bendSegs = { top: [...bend.top.children], bottom: [...bend.bottom.children] }
 
     // The introduction's values: the pull-back, each word's fall / landing sag / merge, and the final
     // layout. Sags go 0 → 1 → a little negative → 0.
-    const p2 = { on: false, room: 0, final: 0, dropIm: 0, sagIm: 0, mergeIm: 0, dropFa: 0, sagFa: 0, mergeFa: 0, place: 0 }
+    const p2 = { on: false, room: 0, final: 0, dropIm: 0, sagIm: 0, mergeIm: 0, mergeFa: 0, place: 0, dropFig: 0, sagFig: 0, mergeFig: 0, hollowFa: 0, fillFa: 0 }
     let world = null // the introduction's layout (see measureWorld)
+
+    // Lines that only exist while needed (display: none otherwise — no layer, no running animation).
+    // When one appears, its dash animation is set to the main lines' moment, so the dashes line up.
+    const mainDash = () => top.querySelector('.rig__track')?.getAnimations()[0]
+    const showStrips = (container, on) => {
+      if (on === (container.style.display === 'block')) return
+      container.style.display = on ? 'block' : 'none'
+      if (!on) return
+      const ref = mainDash()
+      if (!ref) return
+      for (const track of container.querySelectorAll('.rig__track')) {
+        const anim = track.getAnimations()[0]
+        if (anim) anim.currentTime = ref.currentTime
+      }
+    }
 
     // The values everything is derived from, all 0 → 1: line draw-in, H scale, the spread (rig
     // glides left + "ello" uncovered) and the colour inversion.
@@ -273,6 +339,84 @@ export default function Hero({ play = true }) {
         trail[i].el.style.transformOrigin = origin
       })
       measureWorld(fontPx)
+      placeConstruct()
+    }
+
+    // The outlines sit exactly on the real letters: each at its letter's x (kerning and tracking as
+    // the browser set them), on the baseline (the word's box is trimmed to cap height: its bottom).
+    const placeConstruct = () => {
+      const el = wordEls.fa
+      const text = el.firstChild
+      const box = el.getBoundingClientRect()
+      const unscale = el.offsetWidth / box.width
+      const fs = parseFloat(getComputedStyle(el).fontSize)
+      size.faFont = fs
+      const range = document.createRange()
+      const px = fs / UPM
+      const xs = letterEls.map((_, i) => {
+        range.setStart(text, i)
+        range.setEnd(text, i + 1)
+        return (range.getBoundingClientRect().left - box.left) * unscale
+      })
+      xs.push((range.getBoundingClientRect().right - box.left) * unscale) // the last letter's end
+      letterEls.forEach(({ g, dims }, i) => {
+        g.setAttribute('transform', `translate(${xs[i]} ${el.offsetHeight}) scale(${px})`)
+        const w = (xs[i + 1] - xs[i]) / px // the letter's width, in font units
+        const parts = [dimension(0, DIM_BELOW, w, DIM_BELOW, 0, (w * px).toFixed(1), 'h')]
+        // The word's heights, off the last letter (the left side is the rig's own height label's):
+        // x-height, then cap height further out.
+        if (i === letterEls.length - 1) {
+          parts.push(dimension(w + DIM_SIDE, 0, w + DIM_SIDE, -X_HEIGHT, w, `X ${(X_HEIGHT * px).toFixed(1)}`, 'v'))
+          parts.push(dimension(w + DIM_SIDE * 2.6, 0, w + DIM_SIDE * 2.6, -CAP_HEIGHT, w, `CAP ${(CAP_HEIGHT * px).toFixed(1)}`, 'v'))
+        }
+        dims.replaceChildren(...parts.flat())
+      })
+    }
+
+    // A dimension, as on a technical drawing: extension lines out from the letter, the dimension
+    // line between them with a slash at each end, and its measurement (from (x1,y1) to (x2,y2);
+    // 'h' runs under the letter from its baseline, 'v' beside it from edge x0).
+    const dimension = (x1, y1, x2, y2, x0, label, dir) => {
+      const line = (ax, ay, bx, by, cls) => {
+        const l = document.createElementNS(SVG_NS, 'line')
+        l.setAttribute('x1', ax)
+        l.setAttribute('y1', ay)
+        l.setAttribute('x2', bx)
+        l.setAttribute('y2', by)
+        l.setAttribute('class', cls)
+        return l
+      }
+      const out = []
+      if (dir === 'h') {
+        out.push(line(x1, 60, x1, y1 + 60, 'construct__ext is-down'), line(x2, 60, x2, y2 + 60, 'construct__ext is-down'))
+      } else {
+        const gap = Math.sign(x1 - x0) * 60
+        const way = x1 < x0 ? 'is-left' : 'is-right'
+        out.push(
+          line(x0 + gap, y1, x1 + gap, y1, `construct__ext ${way}`),
+          line(x0 + gap, y2, x2 + gap, y2, `construct__ext ${way}`),
+        )
+      }
+      out.push(line(x1, y1, x2, y2, `construct__dim construct__run ${dir === 'h' ? 'is-h' : 'is-v'}`))
+      for (const [x, y] of [[x1, y1], [x2, y2]]) {
+        out.push(line(x - TICK, y + TICK, x + TICK, y - TICK, 'construct__dim construct__tick'))
+      }
+      const t = document.createElementNS(SVG_NS, 'text')
+      t.setAttribute('class', 'construct__num')
+      t.textContent = label
+      if (dir === 'h') {
+        t.setAttribute('x', (x1 + x2) / 2)
+        t.setAttribute('y', y1 + 40)
+        t.setAttribute('dominant-baseline', 'hanging')
+      } else {
+        const tx = x1 + Math.sign(x1 - x0) * 70
+        const ty = (y1 + y2) / 2
+        t.setAttribute('transform', `translate(${tx} ${ty}) rotate(-90)`)
+        t.setAttribute('dominant-baseline', x1 < x0 ? 'auto' : 'hanging')
+      }
+      t.setAttribute('text-anchor', 'middle')
+      out.push(t)
+      return out
     }
 
     // "Hello"'s ink box, for its H's box at (x, y) and scale s.
@@ -305,19 +449,33 @@ export default function Hero({ play = true }) {
       const S = SMALL_HELLO
       const im = word(wordEls.im, 'I’m', hb.r + space, hb.l + (hW + elloW + space) * S)
       const fa = word(wordEls.fa, 'Faheem', im.x + imW + space, hb.l)
-      const row = { l: hb.l, r: fa.x + fa.w, t: Math.min(hb.t, im.t, fa.t), b: Math.max(hb.b, im.b, fa.b) }
+      // The row the view fits as "I’m" lands: "Hello I’m" ("Faheem" is drawn later, on the line below).
+      const row = { l: hb.l, r: im.x + im.w, t: Math.min(hb.t, im.t, fa.t), b: Math.max(hb.b, im.b, fa.b) }
       const helloFin = { x: hb.l, y: fa.t - hH * LINE_GAP - (hH + Math.max(size.inkWord.descent, im.desc)) * S }
       const line1Base = helloFin.y + hH * S
       const hf = helloBox(helloFin.x, helloFin.y, S)
-      const fin = {
+      const text = {
         l: hb.l,
         r: Math.max(fa.fin + fa.w, im.fin + im.w * S),
         t: Math.min(hf.t, line1Base - im.asc * S),
         b: fa.b,
       }
+      // The figure stands on the bottom line, right of the name, its drawing as tall as the name block.
+      // fig is the drawing's box (what the rig measures); frame is the element around it.
+      const inkH = (text.b - text.t) * FIG_HEIGHT
+      const frameH = inkH / (1 - FIG_INK.t - FIG_INK.b)
+      const frameW = frameH * FIG_ASPECT
+      const inkW = frameW * (1 - FIG_INK.l - FIG_INK.r)
+      const figL = text.r + hH * FIG_GAP
+      const fig = {
+        l: figL, r: figL + inkW, t: text.b - inkH, b: text.b, w: inkW,
+        frameX: figL - frameW * FIG_INK.l, frameY: text.b - inkH - frameH * FIG_INK.t,
+      }
+      figEl.style.width = `${frameW}px`
+      const fin = { l: text.l, r: fig.r, t: Math.min(text.t, fig.t), b: text.b }
 
       // Frame a box in the space above the tools strip (never enlarging past full size).
-      const loopTop = vh - Math.min(64, Math.max(24, vh * 0.06)) - 76
+      const loopTop = SHOW_STACK ? vh - Math.min(64, Math.max(24, vh * 0.06)) - 76 : vh * (1 - FIT_TOP)
       const area = { l: (vw * (1 - FIT_W)) / 2, r: (vw * (1 + FIT_W)) / 2, t: vh * FIT_TOP, b: loopTop - vh * 0.06 }
       const fit = (b) => ({
         k: Math.min(1, (area.r - area.l) / (b.r - b.l), (area.b - area.t) / (b.b - b.t)),
@@ -342,11 +500,21 @@ export default function Hero({ play = true }) {
         })
       }
 
+      const c3 = fit(fin)
+      // The spec sheets hang off the final rig box: one above its top line, one under its bottom.
+      const finL = (fin.l - c3.x) * c3.k + c3.sx
+      const finT = (fin.t - c3.y) * c3.k + c3.sy
+      const finB = (fin.b - c3.y) * c3.k + c3.sy
+      metaTopRef.current.style.transform = `translate(${finL}px, ${finT - META_GAP}px) translateY(-100%)`
+      metaBottomRef.current.style.transform = `translate(${finL}px, ${finB + META_GAP}px)`
+      // The figure falls from above the screen, in the final framing.
+      const figFall = ((fig.frameY - c3.y) * c3.k + c3.sy + frameH * c3.k + inkH * c3.k * LOCAL_OVERHANG + 40) / c3.k
+
       world = {
-        yb, line1Base, hello, helloFin, im, fa, row, space, fall, segW,
+        yb, line1Base, hello, helloFin, im, fa, row, space, fall, segW, fig, figFall,
         c0: { k: 1, x: cx, y: cy, sx: cx, sy: cy },
         c2,
-        c3: fit(fin),
+        c3,
       }
     }
 
@@ -418,10 +586,8 @@ export default function Hero({ play = true }) {
       const boxBottom = cy + scale * (hH / 2 + descent)
 
       let box = { l: boxLeft, r: boxRight, t: boxTop, b: boxBottom } // on screen
-      let cap = hH // cap height on screen (sizes the hand)
-      let handOn = spread >= 0.999 // the hand shows once "Hello" has landed
       let impacts = [] // the landing sags: { c: centre x, a: depth px, sig: width px }
-      if (p2.on && world) ({ box, cap, handOn, impacts } = renderIntro())
+      if (p2.on && world) ({ box, impacts } = renderIntro())
 
       // Lines: centred on the box edges, drawn out from the centre by unmasking (only while drawing).
       put(top, 'transform', `translateY(${box.t - LINE_HALF}px)`)
@@ -437,7 +603,7 @@ export default function Hero({ play = true }) {
       const bending = impacts.some((i) => Math.abs(i.a) > 0.05)
       for (const [key, line, y, flex] of [['top', top, box.t, TOP_FLEX], ['bottom', bottom, box.b, 1]]) {
         put(line, 'visibility', bending ? 'hidden' : 'visible')
-        put(bend[key], 'visibility', bending ? 'visible' : 'hidden')
+        showStrips(bend[key], bending)
         if (!bending) continue
         put(bend[key], 'transform', `translateY(${y - LINE_HALF}px)`)
         const depth = (x) => flex * impacts.reduce((sum, i) => sum + i.a * Math.exp(-(((x - i.c) / i.sig) ** 2)), 0)
@@ -454,18 +620,79 @@ export default function Hero({ play = true }) {
       put(labelW, 'transform', `translate(${box.r}px, ${box.t}px) translate(-100%, calc(-100% - ${LABEL_GAP}px))`)
       putText(labelH, `${Math.round(box.b - box.t)}px`)
       put(labelH, 'transform', `translate(${box.l}px, ${(box.t + box.b) / 2}px) translate(calc(-100% - ${LABEL_GAP}px), -50%)`)
+    }
 
-      // The hand rides the box's top-right corner — but never past the screen's right edge.
-      if (handOn) {
-        const handSize = cap * HAND_SIZE
-        const handX = Math.min(
-          box.r + handSize * HAND_GAP,
-          cx * 2 - handSize * handAspect - HAND_EDGE - handSize * HAND_SWING_ROOM,
-        )
-        put(hand, '--hand-size', `${handSize}px`)
-        put(hand, 'transform', `translate(${handX}px, ${box.t - handSize * HAND_RISE}px)`)
+    // A landing thing's own rig (lb: its box on screen): a box, the lines running past it and fading
+    // out; its top and bottom meet the main rig's as it lands, then it fades into it.
+    const drawLocalRig = (key, lb, shown, merge) => {
+      // Lengths rounded to whole px and fades to 0.1%, so they're only rewritten when the view
+      // actually rescales them (a size or mask change re-lays out / repaints the line).
+      const over = Math.round(LOCAL_OVERHANG * Math.min(lb.b - lb.t, 400))
+      const lenH = Math.round(lb.r - lb.l) + over * 2
+      const lenV = Math.round(lb.b - lb.t) + over * 2
+      const pH = Math.round((over / lenH) * 1000) / 10
+      const pV = Math.round((over / lenV) * 1000) / 10
+      const fadeH = `linear-gradient(to right, transparent, #000 ${pH}%, #000 ${100 - pH}%, transparent)`
+      const fadeV = `linear-gradient(to bottom, transparent, #000 ${pV}%, #000 ${100 - pV}%, transparent)`
+      const L = locals[key]
+      for (const side of SIDES) {
+        const el = L[side]
+        showStrips(el, shown)
+        if (!shown) continue
+        const op = side === 'left' ? 1 - Math.min(1, merge * 3) : 1 - merge
+        put(el, 'opacity', String(Math.round(op * 100) / 100))
+        if (side === 'top' || side === 'bottom') {
+          put(el, 'width', `${lenH}px`)
+          put(el, 'maskImage', fadeH)
+          put(el, 'transform', `translate(${lb.l - over}px, ${(side === 'top' ? lb.t : lb.b) - LINE_HALF}px)`)
+        } else {
+          put(el, 'height', `${lenV}px`)
+          put(el, 'maskImage', fadeV)
+          put(el, 'transform', `translate(${(side === 'left' ? lb.l : lb.r) - LINE_HALF}px, ${lb.t - over}px)`)
+        }
       }
-      if (hand.classList.contains('is-on') !== handOn) hand.classList.toggle('is-on')
+    }
+
+    // "Faheem" under construction: drawn as outlines, anchors and dimensions, then each letter fills
+    // in (left to right) and its frame lets go; done, the real text takes over (crisp).
+    let constructUnit = 0
+    const renderConstruct = (hollow, fill, k) => {
+      const done = hollow <= 0 || fill >= 1 // only while it's under construction
+      put(construct, 'display', done ? 'none' : 'block')
+      put(wordEls.fa, 'color', done ? '' : 'transparent')
+      if (done) return
+      // Font units per screen px, for the numbers' size (rounded: rewritten only when it changes).
+      const unit = Math.round((UPM / size.faFont / k) * 100) / 100
+      if (unit !== constructUnit) {
+        constructUnit = unit
+        construct.style.setProperty('--dim-text', `${unit * DIM_TEXT}px`)
+      }
+      const n = letterEls.length
+      const r2 = (v) => String(Math.round(v * 100) / 100)
+      letterEls.forEach(({ fill: f, frame, dims, anchor, anchorIn }, i) => {
+        const start = (i / Math.max(1, n - 1)) * (1 - FILL_EACH)
+        const h = clamp01((hollow - start) / FILL_EACH) // this letter going in
+        const o = clamp01((fill - start) / FILL_EACH) // …and coming back out
+        // The ink pours in once the drawing is done.
+        put(f, 'opacity', r2(ease(o)))
+        // The outline and its anchors are drawn first; they let go once the ink is in.
+        const a = ease(seg(h, 0.1, 0.6)) * (1 - ease(seg(o, 0.5, 1)))
+        put(frame, 'opacity', r2(a))
+        put(anchor, 'strokeWidth', `${r2(6 * a)}px`) // the boxes grow from nothing
+        put(anchorIn, 'strokeWidth', `${r2(3.5 * a)}px`)
+        // The dimensions stretch out to their points once the outline is up, and draw back first.
+        const d = o > 0 ? 1 - ease(seg(o, 0, 0.6)) : ease(seg(h, 0.35, 1))
+        const v = [seg(d, 0, 0.45), seg(d, 0.2, 0.75), seg(d, 0.55, 0.85), seg(d, 0.6, 1)].map((x) => r2(ease(x)))
+        const key = v.join()
+        if (dims.dataset.k !== key) {
+          dims.dataset.k = key
+          dims.style.setProperty('--ext', v[0]) // extension lines out from the letter
+          dims.style.setProperty('--run', v[1]) // the dimension line, from its middle to both ends
+          dims.style.setProperty('--tick', v[2]) // the end slashes
+          dims.style.setProperty('--num', v[3]) // the measurement
+          dims.style.display = d > 0 ? '' : 'none'
+        }
+      })
     }
 
     // The introduction, from p2: places the words and their rigs; returns the main box on screen.
@@ -477,11 +704,8 @@ export default function Hero({ play = true }) {
       const sx = (x) => (x - c.x) * c.k + c.sx
       const sy = (y) => (y - c.y) * c.k + c.sy
 
-      // "Hello": from its place in the row to the top-left, shrinking.
-      // The knock-on: "Hello I’m" is thrown up first (it finishes rising early), and "Faheem" slides
-      // in under it a beat behind, so the two lines never cross.
+      // "Hello": from its place in the row to the top-left, shrinking ("I’m" rides with it).
       const up = f
-      const under = p2.place
       const s = mix(1, SMALL_HELLO, up)
       const hx = mix(W.hello.x, W.helloFin.x, up)
       const hy = mix(W.hello.y, W.helloFin.y, up)
@@ -495,21 +719,21 @@ export default function Hero({ play = true }) {
       const impacts = []
       for (const key of WORDS) {
         const wd = W[key]
-        const name = key === 'im' ? 'Im' : 'Fa'
-        const drop = p2[`drop${name}`]
-        const sag = p2[`sag${name}`] * SAG_DEPTH * rowH // px on screen; the word rides the line down
-        const merge = p2[`merge${name}`]
-        // "Faheem" slides into place only once "Hello I’m" has risen clear of its line.
-        const slide = key === 'im' ? up : under
-        const x = mix(wd.x, wd.fin, slide)
+        const isIm = key === 'im'
+        // "I’m" falls onto the line; "Faheem" doesn't move: it's drawn where it ends up.
+        const drop = isIm ? p2.dropIm : p2.hollowFa > 0 ? 1 : 0
+        const sag = isIm ? p2.sagIm * SAG_DEPTH * rowH : 0 // px on screen; the word rides the line down
+        const merge = isIm ? p2.mergeIm : p2.mergeFa
+        const x = isIm ? mix(wd.x, wd.fin, up) : wd.fin
         // "I’m" rides up with "Hello", shrinking with it; "Faheem" keeps the baseline at full size.
-        const ws = key === 'im' ? mix(1, SMALL_HELLO, up) : 1
-        const base = key === 'im' ? mix(W.yb, W.line1Base, up) : W.yb
-        const fallen = -W.fall * (1 - drop)
+        const ws = isIm ? mix(1, SMALL_HELLO, up) : 1
+        const base = isIm ? mix(W.yb, W.line1Base, up) : W.yb
+        const fallen = isIm ? -W.fall * (1 - drop) : 0
         impacts.push({ c: sx(x + (wd.w * ws) / 2), a: sag, sig: SAG_SPREAD * wd.w * c.k })
 
 
         put(wd.el, 'opacity', drop > 0 ? '1' : '0')
+        if (key === 'fa') renderConstruct(p2.hollowFa, p2.fillFa, c.k)
         put(wd.el, 'transform', `translate(${sx(x)}px, ${sy(base - hH * ws + fallen) + sag}px) scale(${c.k * ws})`)
 
         // Its own rig: a box a little wider than the word, the lines running past it and fading out.
@@ -520,30 +744,7 @@ export default function Hero({ play = true }) {
           t: sy(W.row.t + fallen) + sag,
           b: sy(W.row.b + fallen) + sag,
         }
-        const over = LOCAL_OVERHANG * (lb.b - lb.t)
-        const lenH = lb.r - lb.l + over * 2
-        const lenV = lb.b - lb.t + over * 2
-        const pH = (over / lenH) * 100
-        const pV = (over / lenV) * 100
-        const fadeH = `linear-gradient(to right, transparent, #000 ${pH}%, #000 ${100 - pH}%, transparent)`
-        const fadeV = `linear-gradient(to bottom, transparent, #000 ${pV}%, #000 ${100 - pV}%, transparent)`
-        const shown = drop > 0 && merge < 1
-        const L = locals[key]
-        for (const side of SIDES) {
-          const el = L[side]
-          const op = !shown ? 0 : side === 'left' ? 1 - Math.min(1, merge * 3) : 1 - merge
-          put(el, 'opacity', String(Math.round(op * 100) / 100))
-          if (!shown) continue
-          if (side === 'top' || side === 'bottom') {
-            put(el, 'width', `${lenH}px`)
-            put(el, 'maskImage', fadeH)
-            put(el, 'transform', `translate(${lb.l - over}px, ${(side === 'top' ? lb.t : lb.b) - LINE_HALF}px)`)
-          } else {
-            put(el, 'height', `${lenV}px`)
-            put(el, 'maskImage', fadeV)
-            put(el, 'transform', `translate(${(side === 'left' ? lb.l : lb.r) - LINE_HALF}px, ${lb.t - over}px)`)
-          }
-        }
+        drawLocalRig(key, lb, isIm && drop > 0 && merge < 1, merge) // "Faheem" grows the main rig instead
 
         // As it merges, the main box grows to take it in.
         if (merge > 0) {
@@ -554,10 +755,30 @@ export default function Hero({ play = true }) {
         }
       }
 
+      // The figure: falls into its place beside the name, lands on the bottom line, merges in.
+      const F = W.fig
+      const figDrop = p2.dropFig
+      const figSag = p2.sagFig * SAG_DEPTH * rowH
+      const figFallen = -W.figFall * (1 - figDrop)
+      impacts.push({ c: sx(F.l + F.w / 2), a: figSag, sig: SAG_SPREAD * F.w * 0.8 * c.k })
+      put(figEl, 'opacity', figDrop > 0 ? '1' : '0')
+      // Its shadow gathers on the floor only in the last moments of the fall.
+      put(shadowEl, 'opacity', String(Math.round(figDrop ** 8 * 100) / 100))
+      put(figEl, 'transform', `translate(${sx(F.frameX)}px, ${sy(F.frameY + figFallen) + figSag}px) scale(${c.k})`)
+      drawLocalRig(
+        'fig',
+        { l: sx(F.l), r: sx(F.r), t: sy(F.t + figFallen) + figSag, b: sy(F.b + figFallen) + figSag },
+        figDrop > 0 && p2.mergeFig < 1,
+        p2.mergeFig,
+      )
+      if (p2.mergeFig > 0) {
+        const m = p2.mergeFig
+        u.r = Math.max(u.r, mix(u.r, F.r, m))
+        u.t = Math.min(u.t, mix(u.t, F.t, m))
+      }
+
       return {
         box: { l: sx(u.l), r: sx(u.r), t: sy(u.t), b: sy(u.b) },
-        cap: hH * c.k,
-        handOn: f >= 1 && p2.place >= 1,
         impacts,
       }
     }
@@ -593,20 +814,26 @@ export default function Hero({ play = true }) {
 
     const startIntro = () => {
       if (reduced) {
-        Object.assign(p2, { on: true, room: 1, final: 1, dropIm: 1, mergeIm: 1, dropFa: 1, mergeFa: 1, place: 1 })
+        Object.assign(p2, {
+          on: true, room: 1, final: 1, dropIm: 1, mergeIm: 1, mergeFa: 1, place: 1, dropFig: 1, mergeFig: 1, hollowFa: 1, fillFa: 1,
+        })
         render()
+        introDone()
         return
       }
       if (tl2) return // already started (the hero timeline can be scrubbed past its cue again)
       tl2 = gsap.timeline({
         onStart: () => {
           p2.on = true
+          // The words are scaled on the GPU while they move (no repaint per frame)…
+          for (const el of [h, ello, wordEls.im, wordEls.fa]) put(el, 'willChange', 'transform')
         },
         onUpdate: render,
         onComplete: () => {
-          // Still now: let the text re-render crisply at its final size.
-          for (const el of [ello, wordEls.im, wordEls.fa]) put(el, 'willChange', 'auto')
+          // …and once still, released, so the text re-renders crisply at its final size.
+          for (const el of [h, ello, wordEls.im, wordEls.fa]) put(el, 'willChange', 'auto')
           render()
+          introDone()
         },
       })
       tl2.to(p2, { room: 1, duration: ROOM, ease: 'power3.inOut' }, 0)
@@ -618,16 +845,23 @@ export default function Hero({ play = true }) {
       tl2.call(shake, [1], landIm)
       tl2.call(() => ratchet.thud('im'), null, landIm)
 
-      const landFa = landIm + NEXT_DROP + DROP
-      tl2.to(p2, { dropFa: 1, duration: DROP, ease: 'power2.in' }, landIm + NEXT_DROP)
-      sagAt(tl2, 'sagFa', landFa, 1.25, 0) // heavier, and no rebound: it's about to glide into place
-      tl2.to(p2, { mergeFa: 1, duration: MERGE, ease: 'expo.out' }, landFa)
-      tl2.call(shake, [1.3], landFa)
-      tl2.call(() => ratchet.thud('fa'), null, landFa)
+      // "Hello I’m" rises to the top-left, and "Faheem" is drawn beneath it.
+      const riseAt = landIm + RISE_AT
+      tl2.to(p2, { final: 1, duration: RISE, ease: 'power3.inOut' }, riseAt)
+      tl2.to(p2, { place: 1, duration: RISE, ease: 'power3.inOut' }, riseAt)
+      const buildAt = riseAt + BUILD_AT
+      tl2.to(p2, { hollowFa: 1, duration: HOLLOW, ease: 'none' }, buildAt)
+      tl2.to(p2, { mergeFa: 1, duration: BUILD_MERGE, ease: 'power2.inOut' }, buildAt)
+      tl2.to(p2, { fillFa: 1, duration: FILL, ease: 'none' }, buildAt + HOLLOW + HOLD)
 
-      // The knock-on: fast off the impact, easing into place.
-      tl2.to(p2, { final: 1, duration: SETTLE, ease: 'expo.out' }, landFa + SETTLE_HOLD)
-      tl2.to(p2, { place: 1, duration: PLACE, ease: 'power2.inOut' }, landFa + SETTLE_HOLD + PLACE_AT)
+      // The figure: the last landing, once "Faheem" is whole.
+      const landFig = buildAt + CONSTRUCT
+      tl2.to(p2, { dropFig: 1, duration: DROP, ease: 'power2.in' }, landFig - DROP)
+      sagAt(tl2, 'sagFig', landFig, 1.1)
+      tl2.to(p2, { mergeFig: 1, duration: MERGE, ease: 'expo.out' }, landFig)
+      tl2.call(shake, [1.1], landFig)
+      tl2.call(() => ratchet.thud('fig'), null, landFig)
+      tl2.call(() => setFigLive(true), null, landFig + MERGE)
       if (import.meta.env.DEV) window.__introTimeline = tl2
     }
 
@@ -648,7 +882,6 @@ export default function Hero({ play = true }) {
       const end = spreadAt + SPREAD / 1000
       const growE = gsap.parseEase(GROW_EASE)
       const spreadE = gsap.parseEase(SPREAD_EASE)
-      const clamp01 = (v) => Math.min(1, Math.max(0, v))
       // How far the box has opened: its width + height, as render() draws them.
       const opened = (t) => {
         const sc = growE(clamp01((t - growAt) / (GROW / 1000)))
@@ -698,6 +931,8 @@ export default function Hero({ play = true }) {
         onComplete: () => {
           history = []
           render() // settled: real text in, bitmaps and trail out
+          // Done with for good: drop their layers (the H bitmap, six trail canvases, the flip circle).
+          for (const el of [glyph, invert, ...trail.map((c) => c.el)]) el.style.display = 'none'
           setSettled(true)
         },
       })
@@ -752,6 +987,72 @@ export default function Hero({ play = true }) {
     }
   }, [play])
 
+  // The dot floor's focus: a soft patch of darker dots that drifts after the pointer (eased, so it
+  // trails a little behind it rather than sticking to it). Fine pointers only; it rests when still.
+  useEffect(() => {
+    const glow = glowRef.current
+    if (!glow || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let x = 0
+    let y = 0
+    let tx = 0
+    let ty = 0
+    let raf = 0
+    let seen = false
+    const step = () => {
+      x += (tx - x) * 0.12
+      y += (ty - y) * 0.12
+      const done = Math.abs(tx - x) < 0.3 && Math.abs(ty - y) < 0.3
+      if (done) {
+        x = tx
+        y = ty
+      }
+      glow.style.transform = `translate(${x}px, ${y}px)`
+      raf = done ? 0 : requestAnimationFrame(step)
+    }
+    const onMove = (e) => {
+      const r = glow.parentElement.getBoundingClientRect()
+      tx = e.clientX - r.left
+      ty = e.clientY - r.top
+      if (!seen || reduced) {
+        seen = true
+        x = tx
+        y = ty
+        glow.classList.add('is-on')
+      }
+      if (!raf) raf = requestAnimationFrame(step)
+    }
+    const onLeave = () => glow.classList.remove('is-on')
+    const onEnter = () => seen && glow.classList.add('is-on')
+    window.addEventListener('pointermove', onMove, { passive: true })
+    document.documentElement.addEventListener('pointerleave', onLeave)
+    document.documentElement.addEventListener('pointerenter', onEnter)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('pointermove', onMove)
+      document.documentElement.removeEventListener('pointerleave', onLeave)
+      document.documentElement.removeEventListener('pointerenter', onEnter)
+    }
+  }, [])
+
+  // A spec sheet: groups of tags, each line wiping in after the last.
+  const metaSheet = (groups, ref, side) => {
+    const before = (g) => groups.slice(0, g).flat().length // lines in the groups above
+    return (
+      <div ref={ref} className={`hero__meta hero__meta--${side}`} aria-hidden="true">
+        {groups.map((lines, g) => (
+          <div key={g} className="hero__meta-group">
+            {lines.map((text, i) => (
+              <span key={text} className="hero__meta-line" style={{ '--i': before(g) + i }}>
+                {text}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    )
+  }
+
   // A line: a window onto a strip of dashes + tokens that slides along it (see Hero.css).
   const track = (
     <div className="rig__track">
@@ -774,7 +1075,6 @@ export default function Hero({ play = true }) {
         key={`${word}-${side}`}
         ref={(el) => (localRefs.current[word][side] = el)}
         className={`rig__line rig__line--${dir} rig__line--${side} rig__local`}
-        style={{ opacity: 0 }}
         aria-hidden="true"
       >
         {dir === 'v' ? <div className="rig__rotor">{track}</div> : track}
@@ -786,7 +1086,6 @@ export default function Hero({ play = true }) {
     <div
       ref={(el) => (bendRefs.current[key] = el)}
       className={`rig__line rig__line--h rig__line--${key} rig__bend`}
-      style={{ visibility: 'hidden' }}
       aria-hidden="true"
     >
       {Array.from({ length: SEGMENTS }, (_, i) => (
@@ -819,13 +1118,19 @@ export default function Hero({ play = true }) {
 
   return (
     <section ref={rootRef} className="hero" aria-label="Introduction">
+      {/* The floor: a faint isometric dot grid (the laptop's angles), darker around the pointer. */}
+      <div ref={gridRef} className="hero__grid" aria-hidden="true">
+        <div ref={glowRef} className="hero__grid-glow" />
+      </div>
+      {metaSheet(META_TOP, metaTopRef, 'top')}
+      {metaSheet(META_BOTTOM, metaBottomRef, 'bottom')}
       {line('top', 'h')}
       {line('bottom', 'h')}
       {line('left', 'v')}
       {line('right', 'v')}
       {bendLine('top')}
       {bendLine('bottom')}
-      {WORDS.map((word) => SIDES.map((side) => localLine(word, side)))}
+      {[...WORDS, 'fig'].map((word) => SIDES.map((side) => localLine(word, side)))}
       <span ref={labelWRef} className="rig__label" style={{ opacity: 0 }} aria-hidden="true" />
       <span ref={labelHRef} className="rig__label" style={{ opacity: 0 }} aria-hidden="true" />
       {/* The H's gold trail: pre-rendered copies (gold + under-the-flip), moved by render(). */}
@@ -858,15 +1163,34 @@ export default function Hero({ play = true }) {
           I’m
         </span>
         <span ref={faRef} className="hero__word" aria-hidden="true">
-          Faheem
+          {FA_TEXT}
+          <svg ref={constructRef} className="construct" aria-hidden="true">
+            {[...FA_TEXT].map((ch, i) => {
+              const { d, anchors } = GLYPHS[ch]
+              const dots = anchors.map(([x, y]) => `M${x} ${y}h0`).join('')
+              return (
+                <g key={i} className="construct__letter">
+                  <path className="construct__fill" d={d} />
+                  <g className="construct__frame">
+                    <path className="construct__outline" d={d} />
+                    <path className="construct__anchor" d={dots} />
+                    <path className="construct__anchor-in" d={dots} />
+                  </g>
+                  <g className="construct__dims" />
+                </g>
+              )
+            })}
+          </svg>
         </span>
       </h1>
-      <div ref={handRef} className="hero__hand">
-        <WaveHand />
+      {/* The figure that lands beside the name (a Hairline line drawing; it answers the pointer). */}
+      <div ref={figRef} className="hero__figure">
+        <div ref={shadowRef} className="hero__figure-shadow" aria-hidden="true" />
+        <Laptop theme="light" intensity={0.6} play={figLive} label="A laptop, its lid following the pointer" />
       </div>
       <div ref={invertRef} className="hero__invert" aria-hidden="true" />
       {/* Mounted once "Hello" has settled, so the strip's own entrance plays then. */}
-      {settled && (
+      {SHOW_STACK && settled && (
         <div ref={stackRef} className="hero__stack">
           <LogoLoop
             logos={STACK}

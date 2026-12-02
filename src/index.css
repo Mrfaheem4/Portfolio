@@ -3,7 +3,7 @@
 
 :root {
   --bg: #0a0a0b;
-  --fg: #ededed;
+  --fg: #f3f1ec;
 
   /* Easing — shared across the whole site */
   --ease-out-cubic: cubic-bezier(0.33, 1, 0.68, 1);

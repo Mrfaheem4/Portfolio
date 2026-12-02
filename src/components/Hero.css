@@ -3,15 +3,15 @@
  *
  * Starts dark (same #0a0a0b the loader ends on, so the hand-off is seamless) with light ink. As the H
  * lands and "ello" is about to enter, everything flips to the opposite colours: a `difference`
- * circle (#f7f7f8 = #0a0a0b + #ededed) spreads from the centre, so the dark background becomes
- * exactly #ededed and the light ink exactly #0a0a0b — contrast never dips mid-way. Once it has
+ * circle (#fdfbf7 = #0a0a0b + #f3f1ec) spreads from the centre, so the dark background becomes
+ * exactly the off-white #f3f1ec and the light ink exactly #0a0a0b — contrast never dips mid-way. Once it has
  * covered the screen, .is-light swaps the real colours in underneath and the circle is hidden, so the
  * finished text renders crisply (text left under a `difference` layer gets choppy edges).
  */
 .hero {
   --bg: #0a0a0b;
-  --ink: #ededed;
-  --rig: rgb(237 237 237 / 0.7);
+  --ink: #f3f1ec; /* off-white, not plain white */
+  --rig: rgb(243 241 236 / 0.7);
 
   position: relative;
   height: 100svh;
@@ -22,7 +22,7 @@
 }
 
 .hero.is-light {
-  --bg: #ededed;
+  --bg: #f3f1ec;
   --ink: #0a0a0b;
   --rig: rgb(10 10 11 / 0.7);
 }
@@ -39,7 +39,7 @@
   height: 512px;
   margin: -256px 0 0 -256px;
   border-radius: 50%;
-  background: #f7f7f8;
+  background: #fdfbf7;
   mix-blend-mode: difference;
   transform: scale(0);
   will-change: transform;
@@ -214,68 +214,6 @@
   transform-origin: 50% 50%;
 }
 
-/*
- * ── The waving hand (WaveHand.jsx), pinned to the box's top-right corner from JS ───────────────
- * Hidden until "Hello" has landed; then it pops in from the wrist and gives one wave, and stays.
- * Opacity + rotation/scale only (GPU).
- */
-.hero__hand {
-  position: absolute;
-  left: 0;
-  top: 0;
-  color: var(--ink);
-  pointer-events: none;
-}
-
-.wave-hand {
-  display: block;
-  height: var(--hand-size, 80px); /* width follows from the viewBox */
-  width: auto;
-  overflow: visible;
-  transform-origin: 30% 95%; /* the wrist, bottom-left of the drawing */
-  opacity: 0;
-}
-
-.hero__hand.is-on .wave-hand {
-  animation:
-    hand-in 360ms cubic-bezier(0.23, 1, 0.32, 1) both,
-    hand-wave 1.1s ease-in-out 360ms 1 both;
-}
-
-@keyframes hand-in {
-  from {
-    opacity: 0;
-    scale: 0.85;
-  }
-  to {
-    opacity: 1;
-    scale: 1;
-  }
-}
-
-/* One good wave: tilt out from the wrist, swing back past centre, settle upright — and done. */
-@keyframes hand-wave {
-  0% {
-    rotate: 0deg;
-  }
-  30% {
-    rotate: 18deg;
-  }
-  65% {
-    rotate: -10deg;
-  }
-  100% {
-    rotate: 0deg;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero__hand.is-on .wave-hand {
-    animation: none;
-    opacity: 1;
-  }
-}
-
 /* Letter-spacing also trims the space after the last letter; give it back so the rig's right edge
    clears the "o" instead of cutting into it. */
 .hero__ello-inner {
@@ -334,16 +272,18 @@
   padding-inline-end: 0.045em;
   transform-origin: 0 0;
   opacity: 0;
-  will-change: transform;
 }
 
-/* A word's own rig: short lines, sized from JS and faded at their ends with a mask. */
+/* A word's own rig: short lines, sized from JS and faded at their ends with a mask. Not rendered
+   until its word falls (no layer, no running animation while unused). */
 .rig__local {
+  display: none;
   z-index: 0;
 }
 
 /* The bendable top/bottom line: short pieces, each its own window onto the strip, free to move. */
 .rig__bend {
+  display: none; /* only while a landing bends the line */
   overflow: visible;
 }
 
@@ -357,4 +297,259 @@
 
 .rig__seg .rig__track {
   position: relative;
+}
+
+/*
+ * The figure beside the name: a Hairline line drawing (@lucasmarkes/hairline), drawn in the page's
+ * colours so it reads as part of the rig. Its width is set from JS; it's placed and scaled by
+ * transform like the words. It answers the pointer, so it takes pointer events.
+ */
+.hero__figure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  transform-origin: 0 0;
+  opacity: 0;
+  z-index: 1;
+  pointer-events: auto;
+  --hairline-plate: var(--bg); /* plates are filled: they must match the page exactly */
+  --hairline-hi: var(--ink);
+  --hairline-edge: #2c2c2e;
+  --hairline-mid: #6f6e6b;
+  --hairline-lo: #b4b2ac;
+  --hairline-stroke: 1;
+}
+
+/*
+ * The floor: a faint dot grid on the isometric lattice the laptop is drawn on (columns 21px apart,
+ * every other one half a row down, rows 24px: ≈ the 30° angles). The dots are a mask over an ink
+ * fill; the fill is faint everywhere and a little darker in a soft patch that follows the pointer —
+ * the patch only moves (transform), the dots never repaint. It comes up once the landing is done.
+ */
+.hero__grid {
+  position: absolute;
+  inset: 0;
+  background: rgb(10 10 11 / 0.1);
+  -webkit-mask-image:
+    radial-gradient(circle, #000 0.9px, transparent 1.4px), radial-gradient(circle, #000 0.9px, transparent 1.4px);
+  mask-image:
+    radial-gradient(circle, #000 0.9px, transparent 1.4px), radial-gradient(circle, #000 0.9px, transparent 1.4px);
+  -webkit-mask-size: 42px 24px;
+  mask-size: 42px 24px;
+  -webkit-mask-position: 0 0, 21px 12px;
+  mask-position: 0 0, 21px 12px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hero__grid.is-on {
+  opacity: 1;
+  transition: opacity 1.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.hero__grid-glow {
+  position: absolute;
+  left: -160px;
+  top: -160px;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(10 10 11 / 0.34), rgb(10 10 11 / 0.14) 40%, transparent 70%);
+  opacity: 0;
+  transition: opacity 600ms ease;
+  will-change: transform;
+}
+
+.hero__grid-glow.is-on {
+  opacity: 1;
+}
+
+/*
+ * The figure's contact shadow: a soft patch on the floor under the laptop's base, behind the
+ * drawing (its plates are filled, so only the edges of the shadow show around it).
+ */
+.hero__figure-shadow {
+  position: absolute;
+  left: 10%;
+  top: 68%;
+  width: 72%;
+  height: 28%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(10 10 11 / 0.3), rgb(10 10 11 / 0.16) 70%, transparent);
+  transform: rotate(-8deg); /* lies along the base's long diagonal */
+  filter: blur(5px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.hero__figure > :not(.hero__figure-shadow) {
+  position: relative;
+}
+
+/*
+ * "Faheem" under construction: the letters' outlines with their anchor points, like a shape being
+ * drawn with the pen tool. Strokes and boxes keep their screen size while the word scales
+ * (non-scaling strokes; each box is a zero-length segment with a square cap). It sits on the real
+ * text, which stays transparent until the fill is complete.
+ */
+.construct {
+  --select: #1544c7; /* the selection blue (the trail's under-the-flip colour) */
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.construct__fill {
+  fill: var(--ink);
+  opacity: 0;
+}
+
+.construct__outline {
+  fill: none;
+  stroke: var(--select);
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+
+.construct__anchor,
+.construct__anchor-in {
+  fill: none;
+  stroke-linecap: square;
+  vector-effect: non-scaling-stroke;
+}
+
+.construct__anchor {
+  stroke: var(--select);
+  stroke-width: 6px;
+}
+
+.construct__anchor-in {
+  stroke: var(--bg);
+  stroke-width: 3.5px;
+}
+
+/* Its dimensions: hairline extension and dimension lines with slashed ends, and the measurements in
+   the rig's monospace, held at a fixed size on screen (--dim-text, set from JS). */
+.construct__ext,
+.construct__dim {
+  stroke: var(--select);
+  vector-effect: non-scaling-stroke;
+}
+
+.construct__ext {
+  stroke-width: 0.75px;
+  opacity: 0.45;
+}
+
+.construct__dim {
+  stroke-width: 1px;
+  opacity: 0.8;
+}
+
+.construct__num {
+  fill: var(--select);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: var(--dim-text, 100px);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The dimensions stretch out to their points: each part scales from where it starts (set per letter
+   from JS: --ext, --run, --tick, --num). */
+.construct__dims line,
+.construct__dims text {
+  transform-box: fill-box;
+}
+
+.construct__ext.is-down {
+  transform-origin: top;
+  transform: scaleY(var(--ext, 0));
+}
+
+.construct__ext.is-left {
+  transform-origin: right;
+  transform: scaleX(var(--ext, 0));
+}
+
+.construct__ext.is-right {
+  transform-origin: left;
+  transform: scaleX(var(--ext, 0));
+}
+
+.construct__run.is-h {
+  transform-origin: center;
+  transform: scaleX(var(--run, 0));
+}
+
+.construct__run.is-v {
+  transform-origin: center;
+  transform: scaleY(var(--run, 0));
+}
+
+.construct__tick {
+  transform-origin: center;
+  transform: scale(var(--tick, 0));
+}
+
+.construct__num {
+  opacity: var(--num, 0);
+}
+
+/*
+ * The spec sheets: engineering tags stacked above and below the name, in the rig's monospace.
+ * Placed from JS off the final rig box. Once the introduction is done, each line wipes in left to
+ * right (like it's being typed out), one after another.
+ */
+.hero__meta {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px; /* between groups */
+  padding-left: 10px; /* clear of the rig's left line */
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.hero__meta-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.hero__meta-line {
+  clip-path: inset(0 100% 0 0);
+  opacity: 0.4;
+}
+
+.hero__meta.is-on .hero__meta-line {
+  clip-path: inset(0 0 0 0);
+  opacity: 0.78;
+  transition:
+    clip-path 520ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 520ms ease;
+  transition-delay: calc(var(--i) * 60ms);
+}
+
+/* The lower sheet follows the upper one. */
+.hero__meta--bottom.is-on .hero__meta-line {
+  transition-delay: calc(200ms + var(--i) * 60ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__meta.is-on .hero__meta-line {
+    transition: none;
+  }
 }

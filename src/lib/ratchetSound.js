@@ -19,7 +19,11 @@ const URL = '/sound/rachet.mp3'
 const THUD_URL = '/sound/load_sfx.mp3'
 const CLIP = { from: 0.022, to: 0.095, hit: 0.0278, fade: 0.03 } // seconds in the file
 const THUD_CLIP = { from: 0.088, to: 0.76, hit: 0.09, fade: 0.18 }
-const THUD = { im: { rate: 0.72, volume: 0.3 }, fa: { rate: 0.64, volume: 0.38 } } // Faheem lands heavier
+const THUD = {
+  im: { rate: 0.72, volume: 0.3 },
+  fa: { rate: 0.64, volume: 0.38 }, // Faheem lands heavier
+  fig: { rate: 0.68, volume: 0.34 }, // the figure beside the name
+}
 
 const VOLUME = 0.28
 const LOOKAHEAD_S = 0.028 // hand a click to the hardware when it's this close (≈1.5 frames)

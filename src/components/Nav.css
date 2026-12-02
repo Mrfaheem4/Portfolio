@@ -1,0 +1,109 @@
+/*
+ * Navigation. Colours are the landing's light state (off-white page, near-black ink); the global
+ * --bg is the dark loader colour, so they're set here.
+ */
+.nav {
+  --nav-ink: #0a0a0b;
+  --nav-bg: #f3f1ec;
+
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(16px, 2.6vw, 32px) clamp(16px, 3.2vw, 44px);
+  color: var(--nav-ink);
+  pointer-events: none; /* only the links take the pointer: the hero's figure stays reachable */
+}
+
+.nav__link {
+  pointer-events: auto;
+}
+
+/* Not drawn at all until the introduction is over (nothing of it can show on the dark loader). */
+.nav:not(.is-on) {
+  visibility: hidden;
+}
+
+/* The logo's slot: holds the left side until the character logo arrives. */
+.nav__logo {
+  display: block;
+  height: clamp(26px, 2.6vw, 34px);
+}
+
+/* ── The links ─────────────────────────────────────────────────────────────────────────────────── */
+.nav__links {
+  display: flex;
+  gap: clamp(4px, 1.2vw, 14px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav__links li {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.nav.is-on .nav__links li {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 420ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 420ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition-delay: calc(var(--i) * 70ms);
+}
+
+.nav__link {
+  position: relative;
+  display: block;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--nav-bg); /* the rig's lines break behind it, like its labels */
+  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Hover: a dashed rule, the rig's dash, draws in under the link. */
+.nav__link::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 10px);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav__link:hover::after {
+    transform: scaleX(1);
+  }
+}
+
+.nav__link:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 2px;
+}
+
+.nav__link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav.is-on .nav__links li,
+  .nav__link::after {
+    transition: none;
+  }
+  .nav__links li {
+    transform: none;
+  }
+}
