@@ -1,28 +1,77 @@
 /*
  * Landing hero: "Hello" inside a measurement rig.
- * Background matches where the loader ends (#cccccc + the fading dot grid), so the hand-off from the
- * loader is seamless: only the blobs and "Welcome" fade away.
+ *
+ * Starts dark (same #0a0a0b the loader ends on, so the hand-off is seamless) with light ink. As the H
+ * lands and "ello" is about to enter, everything flips to the opposite colours: a `difference`
+ * circle (#f7f7f8 = #0a0a0b + #ededed) spreads from the centre, so the dark background becomes
+ * exactly #ededed and the light ink exactly #0a0a0b — contrast never dips mid-way. Once it has
+ * covered the screen, .is-light swaps the real colours in underneath and the circle is hidden, so the
+ * finished text renders crisply (text left under a `difference` layer gets choppy edges).
  */
 .hero {
-  --ink: #0a0a0b;
-  --rig: rgb(10 10 11 / 0.7);
+  --bg: #0a0a0b;
+  --ink: #ededed;
+  --rig: rgb(237 237 237 / 0.7);
 
   position: relative;
   height: 100svh;
   overflow: hidden;
-  background: #cccccc;
+  background: var(--bg);
   color: var(--ink);
+  isolation: isolate; /* keeps the difference blend inside the hero */
 }
 
-.hero__dots {
+.hero.is-light {
+  --bg: #ededed;
+  --ink: #0a0a0b;
+  --rig: rgb(10 10 11 / 0.7);
+}
+
+/* The spreading inversion: a small circle (512px) scaled up on the GPU to cover the screen — a
+   screen-sized one would be a ~200MB texture at 2× DPR. Its edge softens a little as it grows,
+   which suits a spreading wipe. */
+.hero__invert {
   position: absolute;
-  inset: 0;
-  background-image: radial-gradient(circle, rgb(10 10 11 / 0.28) 1.1px, transparent 1.6px);
-  background-size: 22px 22px;
-  background-position: center;
-  mix-blend-mode: multiply;
-  mask-image: radial-gradient(ellipse 75% 75% at 50% 50%, #000 25%, transparent 100%);
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: 512px;
+  height: 512px;
+  margin: -256px 0 0 -256px;
+  border-radius: 50%;
+  background: #f7f7f8;
+  mix-blend-mode: difference;
+  transform: scale(0);
+  will-change: transform;
   pointer-events: none;
+}
+
+.hero.is-light .hero__invert {
+  visibility: hidden;
+}
+
+/*
+ * The moving H and its gold trail are bitmaps (canvases drawn once, see Hero.jsx), moved, scaled
+ * and faded on the GPU. Each trail copy holds two pre-blurred canvases — gold and its
+ * under-the-flip colour — and shows one or the other. Stacking for the trail is set from JS.
+ */
+.hero__glyph,
+.hero__trail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.hero__trail {
+  opacity: 0;
+}
+
+.hero__trail canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
 }
 
 /*
@@ -45,6 +94,7 @@
   top: 0;
   overflow: hidden;
   pointer-events: none;
+  will-change: transform; /* moved every frame while the box opens: keep it its own GPU layer */
 }
 
 .rig__line--h {
@@ -102,7 +152,7 @@
 
 .rig__token {
   padding: 0 6px;
-  background: #cccccc; /* breaks the dash behind the token */
+  background: var(--bg); /* breaks the dash behind the token */
   font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   font-size: 10px;
   line-height: var(--rig-thick);
@@ -126,13 +176,13 @@
   font-weight: 500;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums; /* the numbers count without jittering */
-  color: rgb(10 10 11 / 0.7);
+  color: var(--rig);
   white-space: nowrap;
   pointer-events: none;
   z-index: 1;
   /* Sits over the moving lines: a backing in the page grey keeps it legible as tokens pass under. */
   padding: 1px 4px;
-  background: #cccccc;
+  background: var(--bg);
 }
 
 /* ── The word ────────────────────────────────────────────────────────────────────────────────── */
@@ -232,7 +282,79 @@
   padding-inline-end: 0.045em;
 }
 
-/* "ello" is uncovered left to right (clip set per frame from JS); hidden until then. */
+/*
+ * "ello" is uncovered by a sliding window (positions set per frame from JS): the box clips with
+ * overflow and slides left by the hidden amount while the text inside slides right by the same, so
+ * the text stays put and the window's edge sweeps across. Both are GPU layers, so it's compositing
+ * only — animating a clip would repaint the text every frame. The vertical padding gives the l's
+ * tops and the round letters' overshoot room inside the window.
+ */
 .hero__ello {
-  clip-path: inset(-50% 100% -50% 0);
+  overflow: hidden;
+  padding: 0.25em 0;
+  will-change: transform;
+}
+
+.hero__ello-inner {
+  will-change: transform;
+  transform: translateX(100%); /* fully hidden until the first frame is laid out */
+}
+
+/*
+ * ── The tools strip (LogoLoop), along the bottom once "Hello" has settled ───────────────────────
+ * Transparent, so the rig lines carry on behind the logos. Above the lines, below the invert
+ * circle, which has gone by the time it mounts.
+ */
+.hero__stack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(24px, 6svh, 64px);
+  z-index: 2;
+  padding: 12px 0 22px; /* room for the hover name under each logo */
+  color: var(--ink);
+}
+
+/*
+ * ── The introduction ────────────────────────────────────────────────────────────────────────────
+ * "I’m" and "Faheem": the same type as "Hello", placed and scaled from JS (origin top-left).
+ */
+.hero__word {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(96px, 21vw, 360px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  white-space: nowrap;
+  text-box: trim-both cap alphabetic;
+  padding-inline-end: 0.045em;
+  transform-origin: 0 0;
+  opacity: 0;
+  will-change: transform;
+}
+
+/* A word's own rig: short lines, sized from JS and faded at their ends with a mask. */
+.rig__local {
+  z-index: 0;
+}
+
+/* The bendable top/bottom line: short pieces, each its own window onto the strip, free to move. */
+.rig__bend {
+  overflow: visible;
+}
+
+.rig__seg {
+  position: absolute;
+  top: 0;
+  height: var(--rig-thick);
+  overflow: hidden;
+  will-change: transform;
+}
+
+.rig__seg .rig__track {
+  position: relative;
 }

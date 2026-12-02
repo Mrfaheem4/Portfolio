@@ -65,28 +65,10 @@ Status: ✅ locked · 🟡 leaning · ⬜ open
   - Smoothness: the old cubic curve jumped 20px+ per frame at the end, which strobed into a "trail of rings". Now max ~11px/frame, plus motion blur proportional to speed (up to ~2.5px, zero when slow)
 - Number fades + shrinks to 60% over the first 260ms (pulled in with the ring)
 - Droplet (520ms, starts on impact): squash flat (1.45 × 0.62) → hop up 30px stretched (0.94 × 1.08) → land with a smaller squash (1.18 × 0.86) → settle. Squashes against the blob's bottom edge.
-- Then a 120ms beat → split
+- Then a 300ms beat → exit (placeholder fade) into the hero, which starts on the same dark #0a0a0b
+- Total: ~5s (counting ~3.2s + swell, collapse, droplet)
 
-**Split → orbit → words**
-- The settled blob pulls apart into 5 gooey blobs (SVG goo filter: blur + hard alpha threshold, so close blobs merge into liquid necks that stretch and snap)
-  - Split 1100ms, power3.inOut; per-blob start offsets 0/55/20/85/40ms (fluid tear), all arrive together
-  - Goo blur rises mid-split (longer necks) and settles back once separated
-  - Each blob grows to 12% of the ring size in radius (48px on a 400px ring) and settles on an orbit at 43% of the ring size, clear of the words
-- Blob edges are soft (~2–3px roll-off) rather than cut: goo threshold alpha × 6 − 2.4
-- Colour inversion during the split: background → #ededed, blobs + words → #0a0a0b
-  - Spreads as a circle from where the drop landed (880ms, power2.inOut), out past the screen corners; it outruns the blobs, so they turn dark almost at once
-  - Done with a `difference` layer of #f7f7f8 (= #0a0a0b + #ededed), so the inverted colours land exactly on the palette
-  - Light side is a flat neutral grey, #cccccc: one `difference` circle of #d6d6d7 (= #cccccc + #0a0a0b) gives the grey directly; blobs come out #171716 (near-black)
-  - Performance: the circle is a real element grown with `transform: scale` (GPU-only, no repaint). It used to be clip-path on three full-screen blended layers, which repainted them every frame and lagged badly during the split.
-  - Subtle grey dot grid: 22px spacing, ~1px dots at 28% ink (multiply), strongest in the middle and fading out towards the screen edges (radial mask). Static; fades in by opacity (600ms) as the inversion finishes spreading.
-  - Goo filter area fitted tightly to the blobs (its blur is recomputed every frame during the split)
-  - Tried and rejected: a straight colour crossfade — mid-way the background and blobs are the same grey and the blobs vanish · a warm stone background (#e4e2dd) — read as yellow · the paper photo texture — looked bad · the concrete photo as-is — 8MB, too heavy · a generated concrete texture — removed in favour of the dots (its large soft patches also caused grey spots in peripheral vision)
-- Orbit spins up during the split (reaches cruising speed exactly on arrival), then turns at a calm 30°/s; only the orbit container rotates (the filtered shapes are cached, no per-frame filter work)
-- Words in the centre (Manrope Light, 10% of ring size): "Greetings" → "Welcome"
-  - Words are drawn above the inversion layers directly in #0a0a0b (not inverted with everything else — the flipped edge smoothing looked choppy); once settled they carry no filter and no 3D transform, so they render as crisp normal text
-  - Each rises from 0.45em below while focusing out of a 12px blur (750ms, power3.out), holds 700ms, then lifts 0.3em away blurring to 8px (550ms) as the next rises in (300ms overlap). "Welcome" stays.
-- Then a 1.2s hold → exit (placeholder fade; the orbit keeps turning through it)
-- Total: ~6.2s after 100 (~9.5s overall) — long; revisit once the hero exists
+**Tried and removed (after the droplet):** the blob splitting into 5 gooey blobs orbiting "Greetings" → "Welcome", with a colour inversion to a light grey + fading dot grid. Removed at the user's request (2026-12-02). Lessons kept for reuse: a crossfade between inverse colours passes through equal grey (things vanish) — spread the flip as a `difference` circle instead; grow it with `transform: scale`, never animate clip-path on full-screen blended layers (it lagged); text left under a `difference` layer gets choppy edges.
 
 **Sync under lag** (`src/lib/loaderClock.js` + `src/lib/loaderSound.js`)
 - Rule: sound plays exactly when its moment is on screen — not before, not after — even if the site lags
@@ -116,14 +98,16 @@ Status: ✅ locked · 🟡 leaning · ⬜ open
 - Reduced motion: no ring animation, short fade only
 
 **Exit**
-- 🟡 Hand-off to the hero: the loader fades out over a hero with the identical background (#cccccc + dots), so only the blobs and "Welcome" fade; the hero's rig then draws in. Could get a more designed transition later.
+- 🟡 Hand-off to the hero: the loader fades out (after the droplet) over the hero, which starts on the same dark background; the rig then draws in. Could get a more designed transition later.
 - Currently a placeholder fade after the droplet settles (tried and rejected: portal opening)
 
 ### Hero — v1 🟡 (built, under review)
 **Concept:** "Hello" measured by a rig — four full-screen dashed lines hugging the word's box, with live px labels.
 
 **Visual**
-- Background continues the loader's end: #cccccc + the same fading dot grid → the loader's fade-out reveals an identical background (only blobs + "Welcome" disappear)
+- Starts dark: #0a0a0b background (the loader's own), light #ededed lines, labels and text
+- Colour flip as the H lands and "ello" is about to enter (with the spread, 700ms, power2.inOut): everything turns to the opposite colours — background #ededed, ink #0a0a0b — spreading as a `difference` circle (#f7f7f8) from the centre, grown with `transform: scale`. Once it covers the screen, the real light colours swap in underneath (`.is-light`, crisp text) and the circle hides.
+- The dotted background is removed (tried and rejected)
 - "Hello": Manrope 700, −0.045em tracking, `clamp(96px, 21vw, 360px)` (spans ~half the screen)
 - Rig: 1px dashed lines (5px dash / 5px gap, ink at 70%), full-screen; the box hugs the real ink: advance width × (tallest ascender → lowest overshoot), measured from the glyphs. With only the H it's the cap height; as "ello" is uncovered it eases out to the l's tops and the round letters' bottoms (a cap-height box let them poke through)
   - Web-dev tokens ride along the lines between the dashes: `X`, `</>`, `O`, `<br/>` (10px monospace, the dash breaks behind each)
@@ -134,10 +118,19 @@ Status: ✅ locked · 🟡 leaning · ⬜ open
 1. Lines draw out from the centre as one horizontal + one vertical crossing (600ms, power3.out) — by unmasking, not scaling (scaling would squash the tokens)
 2. H grows from 0 to full size; the lines split apart hugging its box, labels count live (1000ms, expo.out)
 3. Spread: the whole rig glides left while the right line sweeps on like a cursor, uncovering "ello" in reading order; box widens, labels count; "Hello" lands exactly centred (600ms, power3.inOut — was 1000ms, too slow)
+- H after-trail: three yellow-gold (#e8b730) copies of the H following it 40/80/120ms behind (on the timeline's clock), edges just softened (0.5/1/1.5px blur), at 85/60/35% — each fades in only as far as it has fallen behind, so it shows while the H grows and glides left and vanishes when it stops. Pre-blurred; only moved/faded (GPU). Reduced motion: none.
+  - Stacking: on top of the H while it grows (a gold echo of the growth — the user likes this); behind the H once "ello" starts appearing
+  - Behind the H it's under the colour flip, so once the spreading circle reaches a copy it switches to #0f40c8 (= #f7f7f8 − #e8b730), which the flip renders as the same gold; back to plain gold once the flip completes
 4. Waving hand (`src/components/WaveHand.jsx`): the user's traced SVG (`src/assets/wave-hand.svg`, a cartoon glove with motion lines), drawn inline in ink (currentColor), paths read straight from the file
    - Size + place, like the reference: ~0.38× cap height (~92px on a 1600px screen), its lower-left just outside the box's top-right corner, resting across the top line; follows the rig; clamped to stay on screen (with room for the wave's tilt)
    - Once "Hello" lands: pops in from the wrist (360ms, opacity + scale 0.85 → 1), then **one wave** and stops — tilt 18°, back to −10°, settle upright (1.1s, once). Reduced motion: just appears.
 - Tried and removed: other hand art — cartoon 3-finger, dot-matrix, and ASCII drawings from the user's `ascii-art*.txt` (as text, then as SVG pixels); a looping energetic shake (too violent); an ASCII hand by spon in the bottom-left corner.
+- Performance (every frame is GPU work only — moving/scaling/fading layers, no repainting):
+  - The moving H and its gold trail are canvas bitmaps drawn once at device resolution (trail pre-blurred, in gold and its under-the-flip colour); the real text H takes over the moment it settles (aligned exactly, no jump). Scaling live text re-rendered the glyph every frame.
+  - "ello" is uncovered by a sliding window (box slides one way, text the other, both GPU layers) instead of an animated clip-path, which repainted the text every frame
+  - The flip circle is a 512px texture scaled up (a screen-sized one is ~200MB at 2× DPR)
+  - Rig lines are their own GPU layers; label text, line masks and every style are written only when they change
+  - Measured (dev build, 1600×900): ~0.2ms JS per frame on average, worst frames < 3ms including style/layout. Judge smoothness on the production build (`npm run build` + `npm run preview`) — the dev server's React dev mode + hot reload are slower.
 - Everything derives from three 0→1 values (draw, scale, spread) each frame, so lines, labels and letters can't disagree; distances re-derive from measurements, so resizing keeps it centred
 - Lines and letters move by transform only
 - Reduced motion: final state, no animation
