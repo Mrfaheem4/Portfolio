@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import WaveHand from './WaveHand.jsx'
 import LogoLoop from './LogoLoop.jsx'
+import { createRatchet, ratchetVoice, ratchetLock, RATCHET_NOTCHES, RATCHET_MIN_GAP } from '../lib/ratchetSound.js'
 import './Hero.css'
 
 /*
@@ -96,14 +97,16 @@ const STACK = [
 ].map(([file, title]) => ({ src: `/icons/${file}.svg`, alt: title, title }))
 
 // ── The introduction: "I’m" and "Faheem" drop into the rig (seconds) ────────────────────────────
-const INTRO_HOLD = 1.5 // after "Hello" settles: lets the hand finish its wave
-const ROOM = 0.7 // the view pulls back so the whole row fits
-const DROP_AT = 0.5 // "I’m" starts falling (overlapping the end of the pull-back)
-const DROP = 0.45 // a fall, accelerating
-const NEXT_DROP = 0.3 // after "I’m" lands, "Faheem" starts falling
+const BEAT = 0.5 // one even rhythm: "Hello" lands → "I’m" lands → "Faheem" lands, this far apart
+const ROOM = 0.55 // the view pulls back so the whole row fits
+const DROP = 0.38 // a fall, accelerating (DROP_AT + DROP = BEAT)
+const DROP_AT = BEAT - DROP // "I’m" starts falling this long after "Hello" lands…
+const NEXT_DROP = BEAT - DROP // …and "Faheem" this long after "I’m" lands (each fall is DROP)
 const MERGE = 0.45 // the landed word's rig merges into the main one
 const SETTLE_HOLD = 0.06 // after "Faheem" lands (the sag just showing), the knock-on begins
-const SETTLE = 1.0 // "Hello I’m" is knocked up into the top-left, small; "Faheem" takes the line
+const SETTLE = 0.6 // "Hello I’m" is knocked up into the top-left, small
+const PLACE_AT = 0.2 // after the knock-on starts, "Faheem" glides into place below it…
+const PLACE = 1.0 // …over this long, smoothly — no snap, no recoil
 const SAG_DEPTH = 0.12 // how far the bottom line sags on impact, × the box height
 const SAG_SPREAD = 0.85 // width of the sag, × the landing word's width
 const TOP_FLEX = 0.3 // the top line flexes with it, this much
@@ -169,7 +172,7 @@ export default function Hero({ play = true }) {
 
     // The introduction's values: the pull-back, each word's fall / landing sag / merge, and the final
     // layout. Sags go 0 → 1 → a little negative → 0.
-    const p2 = { on: false, room: 0, final: 0, dropIm: 0, sagIm: 0, mergeIm: 0, dropFa: 0, sagFa: 0, mergeFa: 0 }
+    const p2 = { on: false, room: 0, final: 0, dropIm: 0, sagIm: 0, mergeIm: 0, dropFa: 0, sagFa: 0, mergeFa: 0, place: 0 }
     let world = null // the introduction's layout (see measureWorld)
 
     // The values everything is derived from, all 0 → 1: line draw-in, H scale, the spread (rig
@@ -470,14 +473,18 @@ export default function Hero({ play = true }) {
       const { hW, hH, elloPad } = size
       const W = world
       const f = p2.final
-      const c = mixCam(mixCam(W.c0, W.c2, p2.room), W.c3, f)
+      const c = mixCam(mixCam(W.c0, W.c2, p2.room), W.c3, p2.place) // the view settles with Faheem
       const sx = (x) => (x - c.x) * c.k + c.sx
       const sy = (y) => (y - c.y) * c.k + c.sy
 
       // "Hello": from its place in the row to the top-left, shrinking.
-      const s = mix(1, SMALL_HELLO, f)
-      const hx = mix(W.hello.x, W.helloFin.x, f)
-      const hy = mix(W.hello.y, W.helloFin.y, f)
+      // The knock-on: "Hello I’m" is thrown up first (it finishes rising early), and "Faheem" slides
+      // in under it a beat behind, so the two lines never cross.
+      const up = f
+      const under = p2.place
+      const s = mix(1, SMALL_HELLO, up)
+      const hx = mix(W.hello.x, W.helloFin.x, up)
+      const hy = mix(W.hello.y, W.helloFin.y, up)
       put(h, 'transformOrigin', '0 0')
       put(h, 'transform', `translate(${sx(hx)}px, ${sy(hy)}px) scale(${s * c.k})`)
       put(ello, 'transformOrigin', '0 0')
@@ -493,13 +500,14 @@ export default function Hero({ play = true }) {
         const sag = p2[`sag${name}`] * SAG_DEPTH * rowH // px on screen; the word rides the line down
         const merge = p2[`merge${name}`]
         // "Faheem" slides into place only once "Hello I’m" has risen clear of its line.
-        const slide = key === 'im' ? f : gsap.parseEase('power2.inOut')(Math.min(1, Math.max(0, (f - 0.6) / 0.4)))
+        const slide = key === 'im' ? up : under
         const x = mix(wd.x, wd.fin, slide)
         // "I’m" rides up with "Hello", shrinking with it; "Faheem" keeps the baseline at full size.
-        const ws = key === 'im' ? mix(1, SMALL_HELLO, f) : 1
-        const base = key === 'im' ? mix(W.yb, W.line1Base, f) : W.yb
+        const ws = key === 'im' ? mix(1, SMALL_HELLO, up) : 1
+        const base = key === 'im' ? mix(W.yb, W.line1Base, up) : W.yb
         const fallen = -W.fall * (1 - drop)
         impacts.push({ c: sx(x + (wd.w * ws) / 2), a: sag, sig: SAG_SPREAD * wd.w * c.k })
+
 
         put(wd.el, 'opacity', drop > 0 ? '1' : '0')
         put(wd.el, 'transform', `translate(${sx(x)}px, ${sy(base - hH * ws + fallen) + sag}px) scale(${c.k * ws})`)
@@ -549,13 +557,14 @@ export default function Hero({ play = true }) {
       return {
         box: { l: sx(u.l), r: sx(u.r), t: sy(u.t), b: sy(u.b) },
         cap: hH * c.k,
-        handOn: f >= 1,
+        handOn: f >= 1 && p2.place >= 1,
         impacts,
       }
     }
 
     let tl = null
     let tl2 = null
+    const ratchet = reduced ? { setCues() {}, update() {}, thud() {}, close() {} } : createRatchet()
     let cancelled = false
 
     // The tools strip takes the knock: a short shake, mostly downward.
@@ -570,21 +579,26 @@ export default function Hero({ play = true }) {
       })
     }
 
-    // A landing: the line dips under the word, rebounds a touch past straight, and settles.
-    const sagAt = (t2, key, at, depth) => {
+    // A landing: the line dips under the word, rebounds a touch past straight, and settles. Without
+    // the rebound it just dips and eases back.
+    const sagAt = (t2, key, at, depth, rebound = 0.22) => {
       t2.to(p2, { [key]: depth, duration: 0.08, ease: 'power2.out' }, at)
-      t2.to(p2, { [key]: -0.22 * depth, duration: 0.22, ease: 'sine.inOut' }, at + 0.08)
-      t2.to(p2, { [key]: 0, duration: 0.32, ease: 'sine.inOut' }, at + 0.3)
+      if (rebound) {
+        t2.to(p2, { [key]: -rebound * depth, duration: 0.22, ease: 'sine.inOut' }, at + 0.08)
+        t2.to(p2, { [key]: 0, duration: 0.32, ease: 'sine.inOut' }, at + 0.3)
+      } else {
+        t2.to(p2, { [key]: 0, duration: 0.5, ease: 'sine.inOut' }, at + 0.08)
+      }
     }
 
     const startIntro = () => {
       if (reduced) {
-        Object.assign(p2, { on: true, room: 1, final: 1, dropIm: 1, mergeIm: 1, dropFa: 1, mergeFa: 1 })
+        Object.assign(p2, { on: true, room: 1, final: 1, dropIm: 1, mergeIm: 1, dropFa: 1, mergeFa: 1, place: 1 })
         render()
         return
       }
+      if (tl2) return // already started (the hero timeline can be scrubbed past its cue again)
       tl2 = gsap.timeline({
-        delay: INTRO_HOLD,
         onStart: () => {
           p2.on = true
         },
@@ -602,15 +616,18 @@ export default function Hero({ play = true }) {
       sagAt(tl2, 'sagIm', landIm, 1)
       tl2.to(p2, { mergeIm: 1, duration: MERGE, ease: 'expo.out' }, landIm)
       tl2.call(shake, [1], landIm)
+      tl2.call(() => ratchet.thud('im'), null, landIm)
 
       const landFa = landIm + NEXT_DROP + DROP
       tl2.to(p2, { dropFa: 1, duration: DROP, ease: 'power2.in' }, landIm + NEXT_DROP)
-      sagAt(tl2, 'sagFa', landFa, 1.25) // the longer word lands heavier
+      sagAt(tl2, 'sagFa', landFa, 1.25, 0) // heavier, and no rebound: it's about to glide into place
       tl2.to(p2, { mergeFa: 1, duration: MERGE, ease: 'expo.out' }, landFa)
       tl2.call(shake, [1.3], landFa)
+      tl2.call(() => ratchet.thud('fa'), null, landFa)
 
       // The knock-on: fast off the impact, easing into place.
       tl2.to(p2, { final: 1, duration: SETTLE, ease: 'expo.out' }, landFa + SETTLE_HOLD)
+      tl2.to(p2, { place: 1, duration: PLACE, ease: 'power2.inOut' }, landFa + SETTLE_HOLD + PLACE_AT)
       if (import.meta.env.DEV) window.__introTimeline = tl2
     }
 
@@ -619,6 +636,45 @@ export default function Hero({ play = true }) {
       state.scale = 1
       state.spread = 1
       state.invert = 1
+    }
+
+    // The ratchet: a click each time the box opens by another notch. The box's size is a known
+    // function of the timeline (the eases below), so the moments it crosses each notch are worked out
+    // up front; the sound then follows the timeline's clock frame by frame (ratchetSound.js).
+    const ratchetCues = () => {
+      const { hW, elloW, inkH, inkWord } = size
+      const growAt = LINES_IN / 1000
+      const spreadAt = growAt + GROW / 1000
+      const end = spreadAt + SPREAD / 1000
+      const growE = gsap.parseEase(GROW_EASE)
+      const spreadE = gsap.parseEase(SPREAD_EASE)
+      const clamp01 = (v) => Math.min(1, Math.max(0, v))
+      // How far the box has opened: its width + height, as render() draws them.
+      const opened = (t) => {
+        const sc = growE(clamp01((t - growAt) / (GROW / 1000)))
+        const rv = spreadE(clamp01((t - spreadAt) / (SPREAD / 1000)))
+        const asc = inkH.ascent + (inkWord.ascent - inkH.ascent) * rv
+        const desc = inkH.descent + (inkWord.descent - inkH.descent) * rv
+        return hW * sc + rv * elloW + sc * (asc + desc)
+      }
+      const total = opened(end)
+      const notch = total / RATCHET_NOTCHES
+      const cues = []
+      let passed = 0
+      let lastAt = -Infinity
+      for (let t = growAt; t <= end; t += 0.001) {
+        const n = Math.floor(opened(t) / notch)
+        if (n > passed) {
+          passed = n
+          // Faster than a ratchet can click (the first instant of the growth): skip the notch.
+          if (t - lastAt >= RATCHET_MIN_GAP && n < RATCHET_NOTCHES) {
+            cues.push({ t, ...ratchetVoice(n / RATCHET_NOTCHES) })
+            lastAt = t
+          }
+        }
+      }
+      cues.push({ t: end, ...ratchetLock() }) // "Hello" lands: the pawl locks
+      return cues
     }
 
     const start = () => {
@@ -633,13 +689,16 @@ export default function Hero({ play = true }) {
       }
       render()
 
+      ratchet.setCues(ratchetCues())
       tl = gsap.timeline({
-        onUpdate: render,
+        onUpdate: () => {
+          render()
+          ratchet.update(tl.time())
+        },
         onComplete: () => {
           history = []
           render() // settled: real text in, bitmaps and trail out
           setSettled(true)
-          startIntro()
         },
       })
 
@@ -656,6 +715,9 @@ export default function Hero({ play = true }) {
 
       // 4. As the H lands and "ello" is about to enter, the colours flip (spreading from the centre).
       tl.to(state, { invert: 1, duration: INVERT / 1000, ease: INVERT_EASE }, spreadAt)
+
+      // 5. The introduction starts the moment "Hello" lands (the flip finishes under its first beat).
+      tl.call(startIntro, null, spreadAt + SPREAD / 1000)
 
       // Dev only: lets the timeline be paused and scrubbed from the console while tuning.
       if (import.meta.env.DEV) window.__heroTimeline = tl
@@ -685,6 +747,7 @@ export default function Hero({ play = true }) {
       cancelled = true
       tl?.kill()
       tl2?.kill()
+      ratchet.close()
       window.removeEventListener('resize', onResize)
     }
   }, [play])
