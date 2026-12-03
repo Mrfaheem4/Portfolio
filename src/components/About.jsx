@@ -17,17 +17,52 @@ import './About.css'
 const EYE = 'eye' // the eyes, as a word
 const ASK = 'ask' // the question mark, which arrives on its own
 
-// The lines. A word is a string, or { t, dim } (quieter).
+// The lines. A word is a string, or { t, dim } (quieter), or { t, live } (it moves with the scroll's speed).
 // (The name is the landing's; About picks up from it.)
 const LINES = [
   ['A', 'software', 'engineer', { t: 'to be', dim: true }],
-  ['In', 'love', 'with', 'dynamic', 'sites'],
+  ['In', 'love', 'with', { t: 'dynamic', live: true }, 'sites'],
   ['and', 'gorgeous', 'pages'],
   ['that', 'mesmerize', 'the', EYE],
   ['What', 'do', 'I', 'think', ASK],
   ['Software', 'is', 'meant', 'to', 'be', 'beautiful.'],
 ]
-const SAY = 'A software engineer to be, in love with dynamic sites and gorgeous pages that mesmerize the eye. What do I think? Software is meant to be beautiful.'
+// Sheets: small labelled notes, one to a cell of the bands above and below the frame (each band is
+// split in four by its hairlines), staggered round it. With the first line, the facts behind it
+// (clear of the cap on the top-left corner); with "gorgeous pages", what makes a page: its type,
+// colours, grid and motion (filled in in the markup).
+const FACTS = [
+  { key: 'Degree', value: 'BS Software Engineering', top: true, col: 1 },
+  { key: 'University', value: 'NUST', top: true, col: 3 },
+  { key: 'Class of', value: '2028', top: false, col: 0 },
+  { key: 'Based in', value: 'Islamabad', top: false, col: 2 },
+]
+const SPEC = [
+  { key: 'Type', top: true, col: 0 },
+  { key: 'Palette', top: true, col: 2 },
+  { key: 'Grid', top: false, col: 1 },
+  { key: 'Motion', top: false, col: 3 },
+]
+const PAGES_AT = 2 // the line they're for
+const FACTS_IN = 1.1 // s, all of them
+const FACTS_OUT = 0.35 // s
+const FACT_EACH = 0.5 // of the way in: each fact's own entrance (its label, then its value)
+const FACT_TICK = 0.035 // the ratchet's faint click as each value lands
+const FACT_MIN_W = 150 // px: a fact's cell, at the least
+const FACT_MIN_H = 60 // px
+// "dynamic": heavier and leaning with the scroll's speed, settling back as it stops.
+const LIVE_SPEED = 2400 // px/s: full effect
+const LIVE_WEIGHT = [500, 800]
+const LIVE_LEAN = 12 // deg, at full speed (forward as the page goes down)
+// The last line, signed (public/icons/signature.svg, in the ink's colour), written on left to right
+// in the band below the frame once the vine has started; then a nod on to the work.
+const SIGN_RATIO = 1024 / 464 // the file's viewBox
+const SIGN_IN = 2.4 // s, from the vine's start: the hand, then the nod
+const SIGN_OUT = 0.5 // s
+const SIGN_WRITE = [0.18, 0.78] // of SIGN_IN: the signature written
+const SIGN_NOD = [0.72, 1] // the "see the work" nod
+
+const SAY = 'A software engineer to be (BS Software Engineering, NUST, class of 2028, based in Islamabad), in love with dynamic sites and gorgeous pages that mesmerize the eye. What do I think? Software is meant to be beautiful.'
 
 // The switch to the dark grid plays on its own clock once About is reached (and back, all of it,
 // on leaving): TP holds its parts, as parts of the transition (0 -> 1).
@@ -118,6 +153,60 @@ const STOPS = T.slots.map(([, inTo, outFrom], i) => {
 })
 const word = (w) => (typeof w === 'string' ? { t: w } : w)
 
+// A sheet's notes (placed from JS): a quiet label at the top of the cell, the value at its foot.
+function Sheet({ className, items, values = {} }) {
+  return (
+    <div className={`about__facts ${className}`} aria-hidden="true">
+      {items.map(({ key, value }) => (
+        <div key={key} className="about__fact">
+          <span className="about__fact-key">
+            <span>{key}</span>
+          </span>
+          <span className="about__fact-value">
+            <span>{values[key] ?? value}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// What "gorgeous pages" are made of, drawn small: this site's own type, colours, grid and motion.
+const SPEC_VALUES = {
+  Type: (
+    <>
+      <span className="about__spec-aa">Aa</span> Manrope
+    </>
+  ),
+  Palette: (
+    <span className="about__spec-row">
+      <i className="about__swatch" style={{ background: '#0a0a0b' }} />
+      <i className="about__swatch" style={{ background: '#f3f1ec' }} />
+      <i className="about__swatch" style={{ background: '#9e1636' }} />
+    </span>
+  ),
+  Grid: (
+    <span className="about__spec-row">
+      <svg className="about__spec-art" viewBox="0 0 60 20">
+        {Array.from({ length: 6 }, (_, i) => (
+          <rect key={i} x={i * 10 + 1} y="1" width="8" height="18" rx="1" />
+        ))}
+      </svg>
+      6 col
+    </span>
+  ),
+  Motion: (
+    <span className="about__spec-row">
+      <svg className="about__spec-art" viewBox="0 0 60 20">
+        <path className="about__spec-axis" d="M2 18H58" />
+        <path d="M2 18C24 18 36 2 58 2" />
+        <circle cx="58" cy="2" r="2.2" />
+      </svg>
+      ease-out
+    </span>
+  ),
+}
+
 export default function About({ onHold, onSettle }) {
   const rootRef = useRef(null)
   // Read through a ref, so a new callback never restarts the effect.
@@ -150,6 +239,9 @@ export default function About({ onHold, onSettle }) {
     const ask = $('.about__ask')
     const vineLayer = $('.about__vines')
     const capEl = $('.about__cap')
+    const liveEl = $('.about__live')
+    const signLayer = $('.about__sign')
+    const nodEl = $('.about__nod')
     const capHat = $('.about__hat')
     const capTassel = $('.about__tassel')
     const askLayer = $('.about__asks')
@@ -445,6 +537,154 @@ export default function About({ onHold, onSettle }) {
         },
       })
     }
+    // A sheet (see FACTS): f (0 → 1) brings its notes in one after another, each into its cell.
+    const makeSheet = (layer, items) => {
+      const notes = [...layer.querySelectorAll('.about__fact')].map((el) => ({
+        el,
+        key: el.querySelector('.about__fact-key > span'),
+        value: el.querySelector('.about__fact-value > span'),
+        landed: false,
+      }))
+      const st = { f: 0 }
+      let tween = null
+      const place = () => {
+        layer.style.visibility = st.f > 0 ? 'visible' : 'hidden'
+        if (st.f <= 0 || !frameBox || !geo) return
+        const [x0, y0, x1, y1] = frameBox
+        const { b, vh } = geo
+        // A quarter of the frame's width each, in the bands. Where that's too tight (a phone), the
+        // frame's full width, stacked in the tall cells just outside the bands: two above, two below.
+        const wide = (x1 - x0) / 4 >= FACT_MIN_W && b >= FACT_MIN_H
+        const cw = (x1 - x0) / 4
+        const by0 = Math.max(0, Math.round(y0 - b)) // the bands' outer edges
+        const by1 = Math.min(vh, Math.round(y1 + b))
+        items.forEach((item, i) => {
+          const n = notes[i]
+          let cx0 = x0
+          let cx1 = x1
+          let cy0
+          if (wide) {
+            // Its cell, between the hairlines (as the grid draws them, on whole pixels).
+            cx0 = Math.round(x0 + cw * item.col)
+            cx1 = Math.round(x0 + cw * (item.col + 1))
+            cy0 = item.top ? by0 : y1
+          } else {
+            const j = items.filter((o) => o.top === item.top).indexOf(item) // its place in its pair
+            cy0 = item.top ? by0 - (2 - j) * FACT_MIN_H : by1 + j * FACT_MIN_H
+          }
+          const cy1 = wide ? (item.top ? y0 : by1) : cy0 + FACT_MIN_H
+          n.el.style.transform = `translate(${cx0}px, ${cy0}px)`
+          n.el.style.width = `${cx1 - cx0}px`
+          n.el.style.height = `${cy1 - cy0}px`
+          const from = (i / items.length) * (1 - FACT_EACH)
+          const k = out(part(st.f, [from, from + FACT_EACH * 0.7]))
+          const v = out(part(st.f, [from + FACT_EACH * 0.3, from + FACT_EACH]))
+          n.key.style.transform = `translateY(${px((1 - k) * 110)}%)`
+          n.value.style.transform = `translateY(${px((1 - v) * 110)}%)`
+          // A faint click as each value lands (only on the way in).
+          const landed = v >= 1
+          if (landed && !n.landed && tween?.vars.f === 1) ratchet.click({ rate: 1.08 + i * 0.03, volume: FACT_TICK })
+          n.landed = landed
+        })
+      }
+      const to = (want) => {
+        if (tween?.vars.f === want || (!tween && st.f === want)) return
+        tween?.kill()
+        if (reduced) {
+          st.f = want
+          place()
+          return
+        }
+        tween = gsap.to(st, {
+          f: want,
+          duration: (want ? FACTS_IN : FACTS_OUT) * Math.abs(want - st.f),
+          ease: 'none', // each note eases its own entrance
+          onUpdate: place,
+          onComplete: () => {
+            tween = null
+          },
+        })
+      }
+      return { place, to, on: () => st.f > 0, kill: () => tween?.kill() }
+    }
+    const factSheet = makeSheet($('.about__facts.is-facts'), FACTS)
+    const specSheet = makeSheet($('.about__facts.is-spec'), SPEC)
+
+    // "dynamic" (see LIVE_SPEED): the scroll's speed, eased, sets its weight and lean. Only while
+    // its line is up; it lets go of its styles once it has settled.
+    let lastY = window.scrollY
+    let lastT = performance.now()
+    let lean = 0
+    let leaning = false
+    const liveTick = () => {
+      const now = performance.now()
+      const dt = Math.max(1, now - lastT) / 1000
+      const speed = (window.scrollY - lastY) / dt
+      lastY = window.scrollY
+      lastT = now
+      const [l0, , , l3] = T.slots[1]
+      const on = lastQ > l0 && lastQ < l3 && !holding
+      const want = on ? Math.max(-1, Math.min(1, speed / LIVE_SPEED)) : 0
+      lean += (want - lean) * (Math.abs(want) > Math.abs(lean) ? 0.25 : 0.08) // quick to lean, slow to settle
+      if (Math.abs(lean) < 0.004 && want === 0) {
+        if (leaning) {
+          liveEl.style.fontWeight = ''
+          liveEl.style.transform = ''
+          leaning = false
+        }
+        lean = 0
+        return
+      }
+      leaning = true
+      liveEl.style.fontWeight = String(Math.round(mix(LIVE_WEIGHT[0], LIVE_WEIGHT[1], Math.abs(lean))))
+      liveEl.style.transform = `skewX(${px(-LIVE_LEAN * lean)}deg)`
+    }
+    if (!reduced) gsap.ticker.add(liveTick)
+
+    // The signature (see SIGN_RATIO): s (0 → 1) writes it, then nods on to the work.
+    const sign = { s: 0 }
+    let signing = null
+    const placeSign = () => {
+      signLayer.style.visibility = sign.s > 0 ? 'visible' : 'hidden'
+      if (sign.s <= 0 || !frameBox || !geo) return
+      const [x0, , x1, y1] = frameBox
+      const { b, vw, vh, fs } = geo
+      const by1 = Math.min(vh, Math.round(y1 + b))
+      const wide = (x1 - x0) / 4 >= FACT_MIN_W && b >= FACT_MIN_H
+      // In the band below the frame, at its left (the vine has the right); below the band on a phone.
+      const h = wide ? b * 0.7 : Math.min(80, (vh - by1) * 0.35)
+      const top = wide ? y1 + (b - h) / 2 : by1 + 6
+      const left = wide ? x0 + fs * 0.2 : x0
+      signLayer.style.transform = `translate(${px(left)}px, ${px(top)}px)`
+      signLayer.style.height = `${px(h)}px`
+      signLayer.style.width = `${px(h * SIGN_RATIO)}px`
+      // Written on: a soft edge sweeping left to right (as the hand moves).
+      const w = ease(part(sign.s, SIGN_WRITE))
+      signLayer.style.setProperty('--write', `${px(w * 112 - 6)}%`)
+      // The nod: in the cell below, centred, rising in.
+      const n = out(part(sign.s, SIGN_NOD))
+      nodEl.style.opacity = String(px(n * 10) / 10)
+      const ny = wide ? (by1 + vh) / 2 : Math.min(vh - 40, top + h + 40)
+      nodEl.style.transform = `translate(${px(vw / 2)}px, ${px(ny + (1 - n) * 12)}px) translate(-50%, -50%)`
+    }
+    const signTo = (want) => {
+      if (signing?.vars.s === want || (!signing && sign.s === want)) return
+      signing?.kill()
+      if (reduced) {
+        sign.s = want
+        placeSign()
+        return
+      }
+      signing = gsap.to(sign, {
+        s: want,
+        duration: (want ? SIGN_IN : SIGN_OUT) * Math.abs(want - sign.s),
+        ease: 'none', // its parts ease themselves
+        onUpdate: placeSign,
+        onComplete: () => {
+          signing = null
+        },
+      })
+    }
     let switching = null
     const render = (q = lastQ) => {
       // While the hero's dive plays on its own, About hasn't been reached, whatever the scroll says.
@@ -599,6 +839,13 @@ export default function About({ onHold, onSettle }) {
       const [c0, c1, c2] = T.slots[0]
       capTo(q >= (c0 + c1) / 2 && q < c2 ? 1 : 0) // while the first line is up
       if (cap.c > 0) placeCap()
+      factSheet.to(q >= (c0 + c1) / 2 && q < c2 ? 1 : 0) // with it
+      if (factSheet.on()) factSheet.place()
+      const [g0, g1, g2] = T.slots[PAGES_AT]
+      specSheet.to(q >= (g0 + g1) / 2 && q < g2 ? 1 : 0) // with "gorgeous pages"
+      if (specSheet.on()) specSheet.place()
+      signTo(q >= T.vine ? 1 : 0)
+      if (sign.s > 0) placeSign()
       asksTo(q >= T.ask[1] && q < T.slots[ASK_AT][2] ? 1 : 0) // once its mark is in, till the line leaves
       if (asks.a > 0) placeAsks()
 
@@ -663,6 +910,10 @@ export default function About({ onHold, onSettle }) {
       growing?.kill()
       capping?.kill()
       asking?.kill()
+      factSheet.kill()
+      specSheet.kill()
+      signing?.kill()
+      gsap.ticker.remove(liveTick)
       clearTimeout(settleTimer)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('touchstart', onTouch)
@@ -723,7 +974,7 @@ export default function About({ onHold, onSettle }) {
                 <span key={k}>
                   {gap}
                   <span className={`about__w${w.dim ? ' is-dim' : ''}`}>
-                    <span className="about__wi">{w.t}</span>
+                    <span className="about__wi">{w.live ? <span className="about__live">{w.t}</span> : w.t}</span>
                   </span>
                 </span>
               )
@@ -731,7 +982,12 @@ export default function About({ onHold, onSettle }) {
           </p>
         ))}
       </div>
-      {/* The graduation cap on the first line's frame (drawn 200 × 130; placed from JS). */}
+      <Sheet className="is-facts" items={FACTS} />
+      <Sheet className="is-spec" items={SPEC} values={SPEC_VALUES} />
+      <div className="about__sign" aria-hidden="true" />
+      <p className="about__nod" aria-hidden="true">
+        See the work <span className="about__nod-arrow">↓</span>
+      </p>
       <div className="about__asks" aria-hidden="true">
         {ASKS.map((m, i) => (
           <span key={i} className={`about__qm is-${m.tone}`} style={{ '--bob': `${m.bob}s` }}>
@@ -742,6 +998,7 @@ export default function About({ onHold, onSettle }) {
           </span>
         ))}
       </div>
+      {/* The graduation cap on the first line's frame (drawn 200 × 130; placed from JS). */}
       <svg className="about__cap" aria-hidden="true">
         <g className="about__hat">
           {/* The skull: a short band under the board, its bottom curved. */}
