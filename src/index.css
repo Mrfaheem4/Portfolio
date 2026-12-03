@@ -21,3 +21,24 @@ body {
   margin: 0;
   min-height: 100%;
 }
+
+/* The landing's stage: pinned for the scroll through the dive and About (its height is set from
+   lib/stage.js). */
+.stage {
+  position: relative;
+}
+
+.stage__pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+
+/* A place in the stage's scroll, for the nav's anchors. */
+.stage__mark {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}

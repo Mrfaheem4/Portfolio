@@ -1,0 +1,659 @@
+import { useEffect, useRef } from 'react'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { HERO_RUN, ABOUT_RUN, stageState } from '../lib/stage.js'
+import { VINE, FLOWER, leafPath, veinPath, petalPath } from '../lib/vine.js'
+import { createRatchet, RATCHET_MIN_GAP } from '../lib/ratchetSound.js'
+import './About.css'
+
+/*
+ * About: it takes over from the laptop's screen. On the off-white page a single dark tile opens at
+ * the centre, tiles burst out from it until the screen is an off-black grid, and the middle cell
+ * (the frame) carries the text, one line at a time. The frame, and every grid line with it, refits
+ * to each line. All of it is driven by the scroll (q, 0 → 1, through About's share of the stage);
+ * the eyes' look around and the vine's growth round the last line's frame run on their own clocks.
+ */
+
+const EYE = 'eye' // the eyes, as a word
+const ASK = 'ask' // the question mark, which arrives on its own
+
+// The lines. A word is a string, or { t, dim } (quieter).
+// (The name is the landing's; About picks up from it.)
+const LINES = [
+  ['A', 'software', 'engineer', { t: 'to be', dim: true }],
+  ['In', 'love', 'with', 'dynamic', 'sites'],
+  ['and', 'gorgeous', 'pages'],
+  ['that', 'mesmerize', 'the', EYE],
+  ['What', 'do', 'I', 'think', ASK],
+  ['Software', 'is', 'meant', 'to', 'be', 'beautiful.'],
+]
+const SAY = 'A software engineer to be, in love with dynamic sites and gorgeous pages that mesmerize the eye. What do I think? Software is meant to be beautiful.'
+
+// The switch to the dark grid plays on its own clock once About is reached (and back, all of it,
+// on leaving): TP holds its parts, as parts of the transition (0 -> 1).
+const TP = {
+  plate: [0, 0.12], // the page settles to plain off-white over the laptop's screen
+  seed: [0.08, 0.3], // the first tile opens at the centre
+  burst: [0.28, 0.9], // tiles burst out from it to cover the screen (each takes BURST_EACH)
+  fit: [0.32, 0.95], // the frame widens from the tile to the first line
+  chrome: [0.82, 1], // grid lines and labels come up
+}
+const SWITCH_IN = 1.3 // s (after the swoosh of the dive: kept close behind it)
+const SWITCH_OUT = 1.1 // s
+const BURST_EACH = 0.36
+// The lines, on the scroll: [in from, in to, out from, out to], as parts of q.
+const T = {
+  slots: [
+    [0.06, 0.12, 0.19, 0.22], // (a gap after the switch: the scroll is held at HOLD_AT till it's done)
+    [0.22, 0.27, 0.35, 0.38],
+    [0.38, 0.43, 0.5, 0.53],
+    [0.53, 0.58, 0.68, 0.71], // the eyes
+    [0.71, 0.75, 0.86, 0.89], // the question
+    [0.89, 0.95, 2, 2], // the answer stays
+  ],
+  look: 0.58, // the eyes start looking around
+  ask: [0.78, 0.82], // the question mark drops in
+  vine: 0.95, // the vine starts growing round the frame once the last line is in
+}
+const FIT = 0.015 // the frame finishes refitting this far into a line's entrance
+const HOLD_AT = 0.015 // arriving, the scroll is set back to here and held while the switch plays
+// As the frame resizes from one line to the next, the hero's ratchet ticks, faintly: a click each
+// time its width moves by another notch, a touch higher as it widens and lower as it narrows.
+const TICK_NOTCH = 0.25 // × the type size
+const TICK_VOLUME = 0.05 // (the hero's ratchet clicks at 0.28)
+const LOOK_SPEED = 1.7 // the eyes' look around, this much faster than written
+// The cap on the first line's frame: it drops onto the top-left corner, tilted, its tassel swinging.
+const CAP_IN = 1 // s
+const CAP_OUT = 0.35 // s
+const CAP_SIZE = 2.8 // its width, × the type size
+const CAP_TILT = -18 // deg
+const CAP_SEAT = [0.35, 0.2] // where it sits: in from the frame's corner by this × the type size (x, y)
+const VINE_IN = 1.8 // s: stalks, leaves, then the flower
+const VINE_OUT = 0.9 // s: back, on scrolling up
+const VINE_LAG = 0.12 // the second corner's piece starts this much later (of the growth)
+const VINE_SIZE = 1.8 // the vine's scale against the type (its units are 1/100 of the type size)
+const VINE_ON_EDGE = 28 // its units: each piece moves in by this, so its stalks run along the frame's edges
+
+const clamp01 = (v) => Math.min(1, Math.max(0, v))
+const part = (q, [a, b]) => clamp01((q - a) / (b - a))
+const ease = (v) => (v < 0.5 ? 4 * v * v * v : 1 - (-2 * v + 2) ** 3 / 2) // cubic in-out
+const out = (v) => 1 - (1 - v) ** 3
+const back = (v, s = 1.6) => 1 + (s + 1) * (v - 1) ** 3 + s * (v - 1) ** 2 // overshoots, settles
+const mix = (a, b, t) => a + (b - a) * t
+const px = (v) => Math.round(v * 10) / 10
+
+const EYE_AT = LINES.findIndex((l) => l.includes(EYE))
+const ASK_AT = LINES.findIndex((l) => l.includes(ASK))
+const word = (w) => (typeof w === 'string' ? { t: w } : w)
+
+export default function About({ onHold }) {
+  const rootRef = useRef(null)
+  // Read through a ref, so a new callback never restarts the effect.
+  const onHoldRef = useRef(onHold)
+  useEffect(() => {
+    onHoldRef.current = onHold
+  }, [onHold])
+
+  useEffect(() => {
+    const root = rootRef.current
+    const stage = root.closest('.stage')
+    if (!stage) return undefined
+    const $ = (s) => root.querySelector(s)
+    const $$ = (s) => [...root.querySelectorAll(s)]
+    const plate = $('.about__plate')
+    const svg = $('.about__grid')
+    const frameRect = $('.about__frame-cell')
+    const backRect = $('.about__back')
+    const linesPath = $('.about__lines')
+    const crossPath = $('.about__cross')
+    const frame = $('.about__frame')
+    const caret = $('.about__caret')
+    const labels = $$('.about__label')
+    const lines = $$('.about__line').map((el) => ({
+      el,
+      words: [...el.querySelectorAll('.about__wi')],
+    }))
+    const ask = $('.about__ask')
+    const vineLayer = $('.about__vines')
+    const capEl = $('.about__cap')
+    const capHat = $('.about__hat')
+    const capTassel = $('.about__tassel')
+    const vines = $$('.about__vine').map((g) => ({
+      g,
+      stalks: [...g.querySelectorAll('.about__stalk')],
+      leaves: [...g.querySelectorAll('.about__leaf')],
+      petals: [...g.querySelectorAll('.about__petal')],
+      heart: g.querySelector('.about__heart'),
+    }))
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    // The cells around the frame: a 5 × 5 grid, the frame in the middle.
+    const cells = []
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 5; c++) {
+        if (r === 2 && c === 2) continue
+        const el = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+        const band = r === 2 || c === 2
+        el.setAttribute('class', `about__cell${band ? ' is-band' : ''}`)
+        svg.insertBefore(el, frameRect)
+        const d = Math.max(Math.abs(r - 2), Math.abs(c - 2)) // ring: 1 next to the frame, 2 outside
+        const jitter = ((r * 7 + c * 3) % 5) * 0.005 // not all at once
+        const at = TP.burst[0] + (d - 1) * 0.2 + jitter * 6
+        cells.push({ el, r, c, d, span: [at, at + BURST_EACH] })
+      }
+    }
+
+    // The eyes: they look around, then at us, and start.
+    const eye = $('.about__eye')
+    const pupils = eye.querySelectorAll('.about__pupil')
+    const whites = eye.querySelectorAll('.about__white')
+    gsap.set(pupils, { x: 6, y: 0 })
+    const look = gsap
+      .timeline({ paused: true })
+      .to(pupils, { x: -8, y: 1, duration: 0.38, ease: 'power2.inOut' })
+      .to(pupils, { x: 7, y: -4, duration: 0.42, ease: 'power2.inOut' }, '+=0.35')
+      .to(pupils, { x: 9, y: 2, duration: 0.28, ease: 'power2.inOut' }, '+=0.3')
+      .to(pupils, { x: 0, y: 0, duration: 0.3, ease: 'power3.out' }, '+=0.45') // at us
+      .addLabel('start', '+=0.18')
+      .to(whites, { scaleX: 1.05, scaleY: 1.12, transformOrigin: '50% 50%', duration: 0.18, ease: 'back.out(3)' }, 'start')
+      .to(pupils, { scale: 0.6, transformOrigin: '50% 50%', duration: 0.18, ease: 'back.out(3)' }, 'start')
+      .to(eye, { y: -3, duration: 0.12, ease: 'power2.out', yoyo: true, repeat: 1 }, 'start')
+    let looked = false
+
+    // Sizes, per viewport.
+    let geo = null
+    const measure = () => {
+      const vw = root.clientWidth
+      const vh = root.clientHeight
+      const a = Math.min(150, Math.max(40, vw * 0.085)) // the side bands' width
+      let fs = Math.min(68, Math.max(26, vw * 0.046))
+      root.style.setProperty('--about-fs', `${fs}px`)
+      for (const l of lines) l.el.style.display = 'block'
+      ask.style.transform = 'none'
+      let widths = lines.map((l) => l.el.offsetWidth)
+      const askW = ask.offsetWidth
+      for (const l of lines) l.el.style.display = ''
+      // Everything scales with the type: shrink it if the widest line would not fit.
+      const pad = (f) => f * 1.1
+      const room = vw - 2 * a - 24
+      const widest = Math.max(...widths) + 2 * pad(fs)
+      let k = 1
+      if (widest > room) {
+        k = room / widest
+        fs *= k
+        root.style.setProperty('--about-fs', `${fs}px`)
+      }
+      widths = widths.map((w) => w * k)
+      const fh = fs * 2.6
+      const frameW = widths.map((w) => w + 2 * pad(fs))
+      const askFrameW = frameW[ASK_AT] - askW * k // the question before its mark
+      // The frame's width through the scroll: [q, width] keys, eased between.
+      const keys = [[0, frameW[0]]]
+      for (let i = 1; i < LINES.length; i++) {
+        const to = i === ASK_AT ? askFrameW : frameW[i]
+        keys.push([T.slots[i - 1][2], frameW[i - 1]], [T.slots[i][0] + FIT, to])
+        if (i === ASK_AT) keys.push([T.ask[0], askFrameW], [T.ask[1], frameW[i]])
+      }
+      geo = { vw, vh, a, b: fh * 0.8, fh, fs, keys, askW: askW * k }
+    }
+    const widthAt = (q) => {
+      const { keys } = geo
+      if (q <= keys[0][0]) return keys[0][1]
+      for (let i = 1; i < keys.length; i++) {
+        const [q1, w1] = keys[i]
+        if (q <= q1) {
+          const [q0, w0] = keys[i - 1]
+          return q1 === q0 ? w1 : mix(w0, w1, ease((q - q0) / (q1 - q0)))
+        }
+      }
+      return keys[keys.length - 1][1]
+    }
+
+    // The vine: grown from v (0 → 1); each corner's piece a little apart from the other.
+    const grow = { v: 0 }
+    let growing = null
+    const r2 = (v) => Math.round(v * 100) / 100
+    // Round the frame's top-left and bottom-right corners (the cell the sentence sits in), sized
+    // with the type.
+    let frameBox = null // [x0, y0, x1, y1], set by render
+    const placeVines = () => {
+      if (!frameBox || !geo) return
+      const [x0, y0, x1, y1] = frameBox
+      const u = Math.round(geo.fs * VINE_SIZE) / 100
+      const inset = `scale(${u}) translate(${VINE_ON_EDGE} ${VINE_ON_EDGE})`
+      vines[0].g.setAttribute('transform', `translate(${px(x0)} ${px(y0)}) ${inset}`)
+      vines[1].g.setAttribute('transform', `translate(${px(x1)} ${px(y1)}) rotate(180) ${inset}`)
+    }
+    const drawVines = () => {
+      vineLayer.style.visibility = grow.v > 0 ? 'visible' : 'hidden'
+      if (grow.v <= 0) return
+      placeVines()
+      vines.forEach(({ stalks, leaves, petals, heart }, n) => {
+        const v = clamp01((grow.v - n * VINE_LAG) / (1 - VINE_LAG))
+        VINE.stalks.forEach(({ at }, i) => {
+          const p = out(part(v, at))
+          stalks[i].style.strokeDashoffset = String(r2(1 - p))
+          stalks[i].style.opacity = p > 0 ? '1' : '0'
+        })
+        VINE.leaves.forEach(({ at }, i) => {
+          const p = part(v, at)
+          leaves[i].setAttribute('transform', `scale(${r2(p > 0 ? back(p, 1.4) : 0)})`)
+        })
+        const [b0, b1] = VINE.bloom
+        const span = (b1 - b0) * 0.55
+        petals.forEach((el, i) => {
+          const s = b0 + (i / FLOWER.petals) * (b1 - b0 - span)
+          const p = part(v, [s, s + span])
+          const turn = FLOWER.turn + (i * 360) / FLOWER.petals - (1 - out(p)) * 45 // unfurling
+          el.setAttribute('transform', `rotate(${r2(turn)}) scale(${r2(p > 0 ? 0.15 + 0.85 * back(p, 1.2) : 0)})`)
+        })
+        const h = part(v, [b1 - 0.1, 1])
+        heart.setAttribute('transform', `scale(${r2(h > 0 ? back(h, 2) : 0)})`)
+      })
+    }
+    const growTo = (want) => {
+      if (growing?.vars.v === want || (!growing && grow.v === want)) return
+      growing?.kill()
+      if (reduced) {
+        grow.v = want
+        drawVines()
+        return
+      }
+      growing = gsap.to(grow, {
+        v: want,
+        duration: (want ? VINE_IN : VINE_OUT) * Math.abs(want - grow.v),
+        ease: 'none', // its parts ease themselves
+        onUpdate: drawVines,
+        onComplete: () => {
+          growing = null
+        },
+      })
+    }
+
+    // The frame's resize ticks (see TICK_NOTCH). Only between lines (on), not as it opens from the
+    // seed; a fast scroll crossing several notches in one frame clicks once.
+    const ratchet = reduced ? { click() {}, close() {} } : createRatchet()
+    let notchW = null
+    let lastTick = 0
+    let tickGeo = null
+    let resizedAt = -Infinity
+    const onWindowResize = () => {
+      resizedAt = performance.now()
+    }
+    window.addEventListener('resize', onWindowResize)
+    const tickResize = (w, on) => {
+      if (!on || !geo) {
+        notchW = null
+        return
+      }
+      // A new layout (the window resizing, the font arriving): the frame jumps, but nothing ticks.
+      // (Renders during a resize can still use the old layout, so the window gets a moment to settle.)
+      if (notchW === null || geo !== tickGeo || performance.now() - resizedAt < 400) {
+        notchW = w
+        tickGeo = geo
+        return
+      }
+      const notch = geo.fs * TICK_NOTCH
+      const moved = w - notchW
+      if (Math.abs(moved) < notch) return
+      notchW += Math.trunc(moved / notch) * notch
+      const now = performance.now()
+      if (now - lastTick < RATCHET_MIN_GAP * 1000) return
+      lastTick = now
+      const j = 1 + (Math.random() * 2 - 1) * 0.04 // not a machine
+      ratchet.click({ rate: (moved > 0 ? 1.06 : 0.92) * j, volume: TICK_VOLUME * j })
+    }
+
+    let lastQ = 0
+    const sw = { tp: 0 } // the switch's progress
+    let holding = false
+    const release = () => {
+      if (!holding) return
+      holding = false
+      onHoldRef.current?.(false)
+    }
+
+    // The cap: c (0 → 1) drops it onto the frame's top-left corner and swings its tassel.
+    const cap = { c: 0 }
+    let capping = null
+    const placeCap = () => {
+      capEl.style.visibility = cap.c > 0 ? 'visible' : 'hidden'
+      if (cap.c <= 0 || !frameBox || !geo) return
+      const { fs } = geo
+      const d = part(cap.c, [0, 0.45])
+      const e = d > 0 ? back(d, 1.3) : 0
+      const s = Math.round(((fs * CAP_SIZE) / 200) * 1000) / 1000 // drawn 200 wide
+      const lift = (1 - e) * fs * 1.4
+      const rot = mix(-55, CAP_TILT, e)
+      capEl.style.opacity = String(px(Math.min(1, d * 3) * 10) / 10)
+      capHat.setAttribute(
+        'transform',
+        `translate(${px(frameBox[0] + fs * CAP_SEAT[0])} ${px(frameBox[1] + fs * CAP_SEAT[1] - lift)}) rotate(${px(rot)}) scale(${s}) translate(-100 -78)`,
+      )
+      // The tassel: swung out as it lands, then dying away.
+      const w = part(cap.c, [0.4, 1])
+      const swing = w > 0 ? 24 * Math.exp(-3.2 * w) * Math.sin(w * Math.PI * 4.5) : -12 * (1 - e)
+      capTassel.setAttribute('transform', `rotate(${px(swing)} 168 52)`)
+    }
+    const capTo = (want) => {
+      if (capping?.vars.c === want || (!capping && cap.c === want)) return
+      capping?.kill()
+      if (reduced) {
+        cap.c = want
+        placeCap()
+        return
+      }
+      capping = gsap.to(cap, {
+        c: want,
+        duration: (want ? CAP_IN : CAP_OUT) * Math.abs(want - cap.c),
+        ease: 'none',
+        onUpdate: placeCap,
+        onComplete: () => {
+          capping = null
+        },
+      })
+    }
+    let switching = null
+    const render = (q = lastQ) => {
+      // While the hero's dive plays on its own, About hasn't been reached, whatever the scroll says.
+      if (stageState.diving) q = 0
+      lastQ = q
+      // Reaching About plays the switch through; leaving plays it back, whatever the scroll does.
+      const want = q > 0 ? 1 : 0
+      if (switching?.vars.tp !== want && sw.tp !== want) {
+        switching?.kill()
+        switching = gsap.to(sw, {
+          tp: want,
+          duration: (want ? SWITCH_IN : SWITCH_OUT) * Math.abs(want - sw.tp),
+          ease: 'none', // its parts ease themselves
+          onUpdate: () => render(),
+          onComplete: () => {
+            switching = null
+            release()
+          },
+        })
+        if (!want) release()
+        // Arriving: however fast the scroll came in, it's set back to just inside About and held
+        // there until the switch is done, so the first line is never skipped. (After the tween
+        // exists: moving the scroll renders again, and that must not start a second one.)
+        if (want && !reduced && !holding) {
+          holding = true
+          onHoldRef.current?.(true, start() + window.innerHeight * ABOUT_RUN * HOLD_AT)
+          q = lastQ = HOLD_AT
+        }
+      }
+      const tp = reduced ? want : sw.tp
+      if (reduced) sw.tp = want
+      root.style.visibility = tp > 0 ? 'visible' : 'hidden'
+      if (tp <= 0) {
+        delete document.documentElement.dataset.surface
+        return
+      }
+      if (!geo) measure()
+      const { vw, vh, a, b, fh, askW } = geo
+      plate.style.opacity = String(px(ease(part(tp, TP.plate)) * 100) / 100)
+
+      // The frame: a square seed, then as wide as its line.
+      const seed = part(tp, TP.seed)
+      const side = fh * (seed > 0 ? back(seed, 1.2) : 0)
+      const fit = ease(part(tp, TP.fit))
+      const w = fit > 0 ? mix(fh, widthAt(q), fit) : side
+      const h = fit > 0 ? fh : side
+      // Every edge of the grid on a whole pixel: the cells are drawn with crisp edges, and a
+      // fractional edge snaps differently in two neighbouring cells, opening a 1px seam that
+      // flickers (the off-white plate shows through) as the frame resizes.
+      const fx0 = Math.round((vw - w) / 2)
+      const fy0 = Math.round((vh - h) / 2)
+      const fx1 = Math.round((vw + w) / 2)
+      const fy1 = Math.round((vh + h) / 2)
+      const fw = fx1 - fx0
+      const fhh = fy1 - fy0
+      frameBox = [fx0, fy0, fx1, fy1]
+      tickResize(fw, fit >= 1)
+      frameRect.setAttribute('x', fx0)
+      frameRect.setAttribute('y', fy0)
+      frameRect.setAttribute('width', Math.max(0, fw))
+      frameRect.setAttribute('height', Math.max(0, fhh))
+
+      // The grid around it, each cell bursting out from near the centre to its place.
+      const xs = [0, Math.max(0, Math.round(fx0 - a)), fx0, fx1, Math.min(vw, Math.round(fx1 + a)), vw]
+      const ys = [0, Math.max(0, Math.round(fy0 - b)), fy0, fy1, Math.min(vh, Math.round(fy1 + b)), vh]
+      let covered = 0
+      for (const cell of cells) {
+        const bp = part(tp, cell.span)
+        covered += bp
+        if (bp <= 0) {
+          cell.el.setAttribute('width', 0)
+          continue
+        }
+        const { r, c, d } = cell
+        const s0 = fh * (d === 1 ? 0.55 : 0.3) * out(Math.min(1, bp / 0.25))
+        const p0x = vw / 2 + (c - 2) * fh * (d === 1 ? 1 : 0.9) + Math.sign(c - 2) * w * 0.15
+        const p0y = vh / 2 + (r - 2) * fh * 0.95
+        const e = ease(bp)
+        const gap = 7 * (1 - e)
+        // Edges, not sizes, rounded: then two landed neighbours share the exact same edge.
+        const x = Math.round(mix(p0x - s0 / 2, xs[c], e) + gap)
+        const y = Math.round(mix(p0y - s0 / 2, ys[r], e) + gap)
+        const x1 = Math.round(mix(p0x + s0 / 2, xs[c + 1], e) - gap)
+        const y1 = Math.round(mix(p0y + s0 / 2, ys[r + 1], e) - gap)
+        cell.el.setAttribute('x', x)
+        cell.el.setAttribute('y', y)
+        cell.el.setAttribute('width', Math.max(0, x1 - x))
+        cell.el.setAttribute('height', Math.max(0, y1 - y))
+      }
+      // The page reads as dark once the burst is mostly over: the nav turns light.
+      // Once every cell has landed, a dark backing goes in behind them: at fractional display
+      // scaling (125%, 150%) two cells' shared edge can still part by a pixel as the frame resizes,
+      // and the seam must show dark, not the off-white plate.
+      backRect.style.visibility = covered >= cells.length - 0.001 ? 'visible' : 'hidden'
+      if (covered / cells.length > 0.6) document.documentElement.dataset.surface = 'dark'
+      else delete document.documentElement.dataset.surface
+
+      // Hairlines on every edge, a few within the bands, and a cross on each corner of the frame.
+      const chrome = ease(part(tp, TP.chrome))
+      svg.style.setProperty('--chrome', chrome)
+      if (chrome > 0) {
+        let d = ''
+        // (Whole pixels too, or a hairline hops between two pixels as the frame resizes.)
+        for (const x of xs.slice(1, 5)) d += `M${x} 0V${vh}`
+        for (const y of ys.slice(1, 5)) d += `M0 ${y}H${vw}`
+        for (const f of [0.25, 0.5, 0.75]) {
+          const x = Math.round(fx0 + fw * f)
+          d += `M${x} ${ys[1]}V${fy0}M${x} ${fy1}V${ys[4]}`
+        }
+        const my = Math.round((fy0 + fy1) / 2)
+        d += `M${xs[1]} ${my}H${fx0}M${fx1} ${my}H${xs[4]}`
+        linesPath.setAttribute('d', d)
+        const k = 6
+        let x2 = ''
+        for (const [x, y] of [[fx0, fy0], [fx1, fy0], [fx0, fy1], [fx1, fy1]]) {
+          x2 += `M${x - k} ${y}H${x + k}M${x} ${y - k}V${y + k}`
+        }
+        crossPath.setAttribute('d', x2)
+      }
+      for (const el of labels) el.style.opacity = String(chrome)
+
+      // The text, in the frame (which clips it).
+      frame.style.transform = `translate(${fx0}px, ${fy0}px)`
+      frame.style.width = `${Math.max(0, fw)}px`
+      frame.style.height = `${Math.max(0, fhh)}px`
+      caret.style.opacity = String(seed * (1 - part(q, [T.slots[0][0], T.slots[0][0] + 0.02])))
+      lines.forEach((line, i) => {
+        const [i0, i1, o0, o1] = T.slots[i]
+        const pin = part(q, [i0, i1])
+        const pout = part(q, [o0, o1])
+        const on = pin > 0 && pout < 1 && fit > 0.6 // no words until the frame is open
+        line.el.style.display = on ? 'block' : ''
+        if (!on) return
+        const n = line.words.length
+        const st = n > 1 ? Math.min(0.14, 0.5 / (n - 1)) : 0
+        const len = 1 - (n - 1) * st
+        line.words.forEach((el, k) => {
+          const ein = ease(part(pin, [k * st, k * st + len]))
+          const eout = ease(part(pout, [k * st, k * st + len]))
+          el.style.transform = `translateY(${px((1 - ein) * 110 - eout * 110)}%)`
+        })
+      })
+      // The question mark: dropped in with a tilt, the line shifting to make room.
+      const ap = part(q, T.ask)
+      const ae = ap > 0 ? back(ap, 2.2) : 0
+      ask.style.opacity = ap > 0 ? '1' : '0'
+      ask.style.transform = `translateY(${px((1 - ae) * -0.9)}em) rotate(${px((1 - ae) * -28)}deg)`
+      ask.classList.toggle('is-wobble', ap >= 1)
+      lines[ASK_AT].el.style.setProperty('--shift', `${px((askW / 2) * (1 - ease(ap)))}px`)
+      growTo(q >= T.vine ? 1 : 0)
+      if (grow.v > 0) placeVines()
+      const [c0, c1, c2] = T.slots[0]
+      capTo(q >= (c0 + c1) / 2 && q < c2 ? 1 : 0) // while the first line is up
+      if (cap.c > 0) placeCap()
+
+      // The eyes: their look around plays once the line is in, and rewinds if we go back.
+      if (q >= T.look && !looked) {
+        looked = true
+        if (reduced) look.progress(1)
+        else look.timeScale(LOOK_SPEED).play()
+      } else if (q < T.slots[EYE_AT][0] && looked) {
+        looked = false
+        look.timeScale(3).reverse()
+      }
+    }
+
+    const start = () => stage.offsetTop + window.innerHeight * HERO_RUN
+    const trigger = ScrollTrigger.create({
+      trigger: stage,
+      start,
+      end: () => start() + window.innerHeight * ABOUT_RUN,
+      onUpdate: (self) => render(self.progress),
+      onRefresh: (self) => {
+        geo = null
+        render(self.progress)
+      },
+    })
+    // The type's widths change once the web font is in.
+    document.fonts?.ready.then(() => {
+      geo = null
+      render(trigger.progress)
+    })
+
+    return () => {
+      trigger.kill()
+      look.kill()
+      switching?.kill()
+      growing?.kill()
+      capping?.kill()
+      release()
+      ratchet.close()
+      window.removeEventListener('resize', onWindowResize)
+      delete document.documentElement.dataset.surface
+    }
+  }, [])
+
+  return (
+    <section ref={rootRef} className="about" aria-label="About">
+      <p className="about__sr">{SAY}</p>
+      <div className="about__plate" aria-hidden="true" />
+      <svg className="about__grid" aria-hidden="true">
+        <rect className="about__back" width="100%" height="100%" />
+        <rect className="about__cell about__frame-cell" />
+        <path className="about__lines" />
+        <path className="about__cross" />
+      </svg>
+      <p className="about__label" aria-hidden="true">
+        About
+      </p>
+      <div className="about__frame" aria-hidden="true">
+        <span className="about__caret" />
+        {LINES.map((line, i) => (
+          <p key={i} className="about__line">
+            {line.map((raw, k) => {
+              if (raw === ASK) {
+                return (
+                  <span key={k} className="about__ask">
+                    ?
+                  </span>
+                )
+              }
+              const gap = k > 0 ? ' ' : ''
+              if (raw === EYE) {
+                return (
+                  <span key={k}>
+                    {gap}
+                    <span className="about__w">
+                      <span className="about__wi">
+                        <svg className="about__eye" viewBox="12 5 76 70">
+                          <ellipse className="about__white" cx="64" cy="40" rx="19" ry="33" />
+                          <ellipse className="about__white" cx="34" cy="40" rx="19" ry="33" />
+                          <circle className="about__pupil" cx="66" cy="42" r="9" />
+                          <circle className="about__pupil" cx="36" cy="42" r="9" />
+                        </svg>
+                      </span>
+                    </span>
+                  </span>
+                )
+              }
+              const w = word(raw)
+              return (
+                <span key={k}>
+                  {gap}
+                  <span className={`about__w${w.dim ? ' is-dim' : ''}`}>
+                    <span className="about__wi">{w.t}</span>
+                  </span>
+                </span>
+              )
+            })}
+          </p>
+        ))}
+      </div>
+      {/* The graduation cap on the first line's frame (drawn 200 × 130; placed from JS). */}
+      <svg className="about__cap" aria-hidden="true">
+        <g className="about__hat">
+          {/* The skull: a short band under the board, its bottom curved. */}
+          <path className="about__cap-band" d="M48 50V94Q100 120 152 94V50Q100 74 48 50Z" />
+          <path className="about__cap-shade" d="M48 50Q100 74 152 50V60Q100 84 48 60Z" />
+          {/* The board: a square seen at a slant, with a little thickness. */}
+          <path className="about__cap-edge" d="M4 40L100 72L196 40V44L100 76L4 44Z" />
+          <path className="about__cap-board" d="M100 8L196 40L100 72L4 40Z" />
+          <path className="about__cap-cord" d="M100 40L168 52" />
+          <circle className="about__cap-button" cx="100" cy="40" r="4" />
+          <g className="about__tassel">
+            <path className="about__cap-cord" d="M168 52V98" />
+            <circle className="about__cap-knot" cx="168" cy="99" r="4" />
+            <path className="about__cap-fringe" d="M162 102H174L177 128Q168 131 159 128Z" />
+            <path className="about__cap-strand" d="M165 106L164 126M168 106V127M171 106L172 126" />
+          </g>
+        </g>
+      </svg>
+      {/* The vine round the frame's corners: outside it, so it can grow over its edges. */}
+      <svg className="about__vines" aria-hidden="true">
+        {['tl', 'br'].map((corner) => (
+          <g key={corner} className="about__vine">
+            {VINE.stalks.map(({ d }, i) => (
+              <path key={i} className="about__stalk" d={d} pathLength="1" />
+            ))}
+            {VINE.leaves.map(({ x, y, rot, len, bud }, i) => (
+              <g key={i} transform={`translate(${x} ${y}) rotate(${rot})`}>
+                <g className="about__leaf" transform="scale(0)">
+                  <path className={bud ? 'about__bud' : 'about__leaf-body'} d={leafPath(len, bud)} />
+                  {!bud && <path className="about__leaf-vein" d={veinPath(len)} />}
+                </g>
+              </g>
+            ))}
+            <g transform={`translate(${FLOWER.x} ${FLOWER.y})`}>
+              {Array.from({ length: FLOWER.petals }, (_, i) => (
+                <g key={i} className="about__petal" transform="scale(0)">
+                  <path className="about__petal-body" d={petalPath(FLOWER.len)} />
+                  <path className="about__petal-vein" d={veinPath(FLOWER.len * 0.75)} />
+                </g>
+              ))}
+              <g className="about__heart" transform="scale(0)">
+                <circle className="about__heart-out" r="8.5" />
+                <circle className="about__heart-in" r="3.6" />
+              </g>
+            </g>
+          </g>
+        ))}
+      </svg>
+    </section>
+  )
+}

@@ -11,7 +11,9 @@
 .hero {
   --bg: #0a0a0b;
   --ink: #f3f1ec; /* off-white, not plain white */
-  --rig: rgb(243 241 236 / 0.7);
+  --rig: rgb(243 241 236 / 0.7); /* the px labels */
+  --rig-line: rgb(243 241 236 / 0.2); /* the lines: About's hairlines */
+  --rig-cross: rgb(243 241 236 / 0.6);
 
   position: relative;
   height: 100svh;
@@ -25,6 +27,8 @@
   --bg: #f3f1ec;
   --ink: #0a0a0b;
   --rig: rgb(10 10 11 / 0.7);
+  --rig-line: rgb(10 10 11 / 0.16);
+  --rig-cross: rgb(10 10 11 / 0.6);
 }
 
 /* The spreading inversion: a small circle (512px) scaled up on the GPU to cover the screen — a
@@ -76,16 +80,13 @@
 
 /*
  * ── The rig: four full-screen lines, positioned by transform ────────────────────────────────────
- * Each line is a thin window onto a long strip of dashes with web-dev tokens (X, </>, O, <br/>)
- * between them. The strip slides one pattern period and loops, so the dashes and tokens travel
- * along the line forever — clockwise around the box: top → right, right → down, bottom → left,
- * left → up. The slide is a CSS transform animation (GPU-only). Vertical lines are the same strip
- * turned 90°.
+ * About's language on paper: each line is a 1px hairline through a thin window, solid along the box
+ * and fading out past its corners (a mask set from JS), with a small cross on each corner. Vertical
+ * lines are the same strip turned 90°.
  */
 .hero {
   --rig-thick: 14px; /* the line's window: tall enough for the tokens; the dash is 1px, centred */
-  --rig-period: 480px; /* one run of the pattern (a multiple of the 10px dash cycle, so it loops seamlessly) */
-  --rig-loop: 14s; /* time to travel one period: ~34px/s */
+  --rig-period: 480px; /* the strip is built in runs this long */
 }
 
 .rig__line {
@@ -121,25 +122,8 @@
   display: flex;
   height: var(--rig-thick);
   width: max-content;
-  /* The dashes: 5px on, 5px off, a 1px rule through the middle of the strip. */
-  background: repeating-linear-gradient(90deg, var(--rig) 0 5px, transparent 5px 10px) 0 50% / 100% 1px no-repeat;
-  animation: rig-march var(--rig-loop) linear infinite;
-  will-change: transform;
-}
-
-/* Clockwise: top and right run forward, bottom and left run backward. */
-.rig__line--bottom .rig__track,
-.rig__line--left .rig__track {
-  animation-direction: reverse;
-}
-
-@keyframes rig-march {
-  from {
-    transform: translateX(calc(var(--rig-period) * -1));
-  }
-  to {
-    transform: translateX(0);
-  }
+  /* A 1px rule through the middle of the strip. */
+  background: linear-gradient(var(--rig-line), var(--rig-line)) 0 50% / 100% 1px no-repeat;
 }
 
 .rig__unit {
@@ -150,21 +134,17 @@
   width: var(--rig-period);
 }
 
-.rig__token {
-  padding: 0 6px;
-  background: var(--bg); /* breaks the dash behind the token */
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  font-size: 10px;
-  line-height: var(--rig-thick);
-  letter-spacing: 0.04em;
-  color: var(--rig);
-  white-space: nowrap;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rig__track {
-    animation: none;
-  }
+/* A cross on each corner of the box, as on About's frame. */
+.rig__cross {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--rig-cross), var(--rig-cross)) 50% 50% / 100% 1px no-repeat,
+    linear-gradient(var(--rig-cross), var(--rig-cross)) 50% 50% / 1px 100% no-repeat;
 }
 
 .rig__label {
@@ -180,7 +160,7 @@
   white-space: nowrap;
   pointer-events: none;
   z-index: 1;
-  /* Sits over the moving lines: a backing in the page grey keeps it legible as tokens pass under. */
+  /* Sits over the lines: a backing in the page colour keeps it legible. */
   padding: 1px 4px;
   background: var(--bg);
 }
@@ -322,50 +302,6 @@
 }
 
 /*
- * The floor: a faint dot grid on the isometric lattice the laptop is drawn on (columns 21px apart,
- * every other one half a row down, rows 24px: ≈ the 30° angles). The dots are a mask over an ink
- * fill; the fill is faint everywhere and a little darker in a soft patch that follows the pointer —
- * the patch only moves (transform), the dots never repaint. It comes up once the landing is done.
- */
-.hero__grid {
-  position: absolute;
-  inset: 0;
-  background: rgb(10 10 11 / 0.1);
-  -webkit-mask-image:
-    radial-gradient(circle, #000 0.9px, transparent 1.4px), radial-gradient(circle, #000 0.9px, transparent 1.4px);
-  mask-image:
-    radial-gradient(circle, #000 0.9px, transparent 1.4px), radial-gradient(circle, #000 0.9px, transparent 1.4px);
-  -webkit-mask-size: 42px 24px;
-  mask-size: 42px 24px;
-  -webkit-mask-position: 0 0, 21px 12px;
-  mask-position: 0 0, 21px 12px;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.hero__grid.is-on {
-  opacity: 1;
-  transition: opacity 1.2s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.hero__grid-glow {
-  position: absolute;
-  left: -160px;
-  top: -160px;
-  width: 320px;
-  height: 320px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(10 10 11 / 0.34), rgb(10 10 11 / 0.14) 40%, transparent 70%);
-  opacity: 0;
-  transition: opacity 600ms ease;
-  will-change: transform;
-}
-
-.hero__grid-glow.is-on {
-  opacity: 1;
-}
-
-/*
  * The figure's contact shadow: a soft patch on the floor under the laptop's base, behind the
  * drawing (its plates are filled, so only the edges of the shadow show around it).
  */
@@ -386,119 +322,6 @@
 
 .hero__figure > :not(.hero__figure-shadow) {
   position: relative;
-}
-
-/*
- * "Faheem" under construction: the letters' outlines with their anchor points, like a shape being
- * drawn with the pen tool. Strokes and boxes keep their screen size while the word scales
- * (non-scaling strokes; each box is a zero-length segment with a square cap). It sits on the real
- * text, which stays transparent until the fill is complete.
- */
-.construct {
-  --select: #1544c7; /* the selection blue (the trail's under-the-flip colour) */
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 1px;
-  height: 1px;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.construct__fill {
-  fill: var(--ink);
-  opacity: 0;
-}
-
-.construct__outline {
-  fill: none;
-  stroke: var(--select);
-  stroke-width: 1.25px;
-  vector-effect: non-scaling-stroke;
-}
-
-.construct__anchor,
-.construct__anchor-in {
-  fill: none;
-  stroke-linecap: square;
-  vector-effect: non-scaling-stroke;
-}
-
-.construct__anchor {
-  stroke: var(--select);
-  stroke-width: 6px;
-}
-
-.construct__anchor-in {
-  stroke: var(--bg);
-  stroke-width: 3.5px;
-}
-
-/* Its dimensions: hairline extension and dimension lines with slashed ends, and the measurements in
-   the rig's monospace, held at a fixed size on screen (--dim-text, set from JS). */
-.construct__ext,
-.construct__dim {
-  stroke: var(--select);
-  vector-effect: non-scaling-stroke;
-}
-
-.construct__ext {
-  stroke-width: 0.75px;
-  opacity: 0.45;
-}
-
-.construct__dim {
-  stroke-width: 1px;
-  opacity: 0.8;
-}
-
-.construct__num {
-  fill: var(--select);
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  font-size: var(--dim-text, 100px);
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-/* The dimensions stretch out to their points: each part scales from where it starts (set per letter
-   from JS: --ext, --run, --tick, --num). */
-.construct__dims line,
-.construct__dims text {
-  transform-box: fill-box;
-}
-
-.construct__ext.is-down {
-  transform-origin: top;
-  transform: scaleY(var(--ext, 0));
-}
-
-.construct__ext.is-left {
-  transform-origin: right;
-  transform: scaleX(var(--ext, 0));
-}
-
-.construct__ext.is-right {
-  transform-origin: left;
-  transform: scaleX(var(--ext, 0));
-}
-
-.construct__run.is-h {
-  transform-origin: center;
-  transform: scaleX(var(--run, 0));
-}
-
-.construct__run.is-v {
-  transform-origin: center;
-  transform: scaleY(var(--run, 0));
-}
-
-.construct__tick {
-  transform-origin: center;
-  transform: scale(var(--tick, 0));
-}
-
-.construct__num {
-  opacity: var(--num, 0);
 }
 
 /*
@@ -552,4 +375,75 @@
   .hero__meta.is-on .hero__meta-line {
     transition: none;
   }
+}
+
+/*
+ * The laptop's drawing (lib/laptopFigure.js): Hairline's styles. Plates are filled with the page
+ * colour and painted back to front; strokes stay one pixel at any size.
+ */
+.hero__figure,
+.hero__dive {
+  --hairline-plate: var(--bg);
+  --hairline-hi: var(--ink);
+  --hairline-edge: #2c2c2e;
+  --hairline-mid: #6f6e6b;
+  --hairline-lo: #b4b2ac;
+  --hairline-stroke: 1;
+}
+
+.laptop-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.laptop-svg :is(path, circle) {
+  fill: var(--hairline-plate);
+  stroke: var(--hairline-mid);
+  stroke-width: var(--hairline-stroke);
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.laptop-svg .nf {
+  fill: none;
+}
+
+.laptop-svg .sil {
+  stroke: var(--hairline-edge);
+}
+
+.laptop-svg .hi {
+  stroke: var(--hairline-hi);
+}
+
+.laptop-svg .lo {
+  stroke: var(--hairline-lo);
+}
+
+.laptop-svg .dot {
+  stroke: none;
+  fill: var(--hairline-hi);
+}
+
+.laptop-svg .dot.off {
+  fill: var(--hairline-lo);
+}
+
+/* The landing: everything but the laptop, faded back together as the dive starts. */
+.hero__scene {
+  position: static;
+}
+
+/* The laptop through the dive: the whole screen, drawn in its pixels. */
+.hero__dive {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  z-index: 2;
+  pointer-events: none;
 }

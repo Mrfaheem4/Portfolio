@@ -8,12 +8,15 @@
  * click that can no longer land on its moment is dropped rather than played late.
  *
  * It also plays the thud as "I’m" and "Faheem" land on the rig: the loader's second click (the
- * droplet landing), pitched down so it reads as weight.
+ * droplet landing), pitched down so it reads as weight; and single clicks on demand (About's frame
+ * as it resizes).
  *
  * rachet.mp3 (1.10s): 0–24ms silence · 28ms the click · down to −50dB by ~60ms, silent from ~110ms.
  * load_sfx.mp3 (2.04s): 90ms click 2 with a resonant tail, ~700ms on (as cut in loaderSound.js).
- * Clips are cut at playback (offset + duration + fade), no re-encode.
+ * Clips are cut at playback (offset + duration + fade), no re-encode. All on the shared context
+ * (audio.js).
  */
+import { audio, running, startFor, sound } from './audio.js'
 
 const URL = '/sound/rachet.mp3'
 const THUD_URL = '/sound/load_sfx.mp3'
@@ -28,43 +31,21 @@ const THUD = {
 const VOLUME = 0.28
 const LOOKAHEAD_S = 0.028 // hand a click to the hardware when it's this close (≈1.5 frames)
 const TOO_LATE_S = 0.03 // a click that would land later than this past its moment is dropped
-const DISPLAY_LAG_S = 0.012 // the frame being drawn reaches the screen about this much later
 
-// Fetched with the app bundle, so it's here long before the hero needs it.
-const fetchSound = (url) =>
-  fetch(url)
-    .then((r) => r.arrayBuffer())
-    .catch(() => null)
-const download = fetchSound(URL)
-const thudDownload = fetchSound(THUD_URL)
+// Fetched and decoded with the app bundle, so they're here long before the hero needs them.
+sound(URL)
+sound(THUD_URL)
 
-const silent = { setCues() {}, update() {}, thud() {}, close() {} }
+const silent = { setCues() {}, update() {}, thud() {}, click() {}, close() {} }
 
 export function createRatchet() {
-  const Ctx = window.AudioContext || window.webkitAudioContext
-  if (!Ctx) return silent
-  let ctx
-  try {
-    ctx = new Ctx()
-  } catch {
-    return silent
-  }
-
+  const ctx = audio()
+  if (!ctx) return silent
   let buffer = null
   let thudBuffer = null
-  const decode = (dl, done) =>
-    dl
-      .then((data) => data && ctx.decodeAudioData(data.slice(0)))
-      .then((b) => done(b || null))
-      .catch(() => {})
-  decode(download, (b) => (buffer = b))
-  decode(thudDownload, (b) => (thudBuffer = b))
-
-  // Browsers keep audio suspended until the visitor interacts with the page.
-  const unlock = () => ctx.resume().catch(() => {})
-  const events = ['pointerdown', 'keydown', 'touchstart']
-  events.forEach((e) => window.addEventListener(e, unlock, { passive: true }))
-  unlock()
+  sound(URL).then((b) => (buffer = b))
+  sound(THUD_URL).then((b) => (thudBuffer = b))
+  let closed = false
 
   let cues = [] // [{ t, rate, volume }], sorted by t (timeline seconds)
   let next = 0
@@ -82,6 +63,7 @@ export function createRatchet() {
     src.connect(gain).connect(ctx.destination)
     src.start(when, clip.from, clip.to - clip.from)
   }
+  const ready = (buf) => !closed && buf && running()
 
   return {
     setCues(list) {
@@ -98,33 +80,33 @@ export function createRatchet() {
         if (next < 0) next = cues.length
       }
       lastT = t
-      const ready = buffer && ctx.state === 'running'
-      const now = ctx.currentTime
-      const outLag = ctx.outputLatency || ctx.baseLatency || 0
+      const ok = ready(buffer)
       while (next < cues.length && cues[next].t <= t + LOOKAHEAD_S) {
         const cue = cues[next++]
         const delay = cue.t - t
-        if (!ready || delay < -TOO_LATE_S) continue
+        if (!ok || delay < -TOO_LATE_S) continue
         // Land the click's transient on the moment its frame is seen.
-        const lead = (CLIP.hit - CLIP.from) / cue.rate
-        const when = now + Math.max(0, delay) + DISPLAY_LAG_S - outLag - lead
-        play(Math.max(now, when), cue)
+        play(startFor((CLIP.hit - CLIP.from) / cue.rate - Math.max(0, delay)), cue)
       }
     },
 
-    // A word lands ('im' | 'fa'): called on the frame it lands, timed to when that frame is seen.
+    // A word lands ('im' | 'fa' | 'fig'): called on the frame it lands, timed to when it's seen.
     thud(word) {
-      if (!thudBuffer || ctx.state !== 'running') return
+      if (!ready(thudBuffer)) return
       const voice = THUD[word]
-      const now = ctx.currentTime
-      const outLag = ctx.outputLatency || ctx.baseLatency || 0
-      const lead = (THUD_CLIP.hit - THUD_CLIP.from) / voice.rate
-      play(Math.max(now, now + DISPLAY_LAG_S - outLag - lead), voice, thudBuffer, THUD_CLIP)
+      play(startFor((THUD_CLIP.hit - THUD_CLIP.from) / voice.rate), voice, thudBuffer, THUD_CLIP)
     },
 
+    // One click, now ({ rate, volume }): for things that move with the scroll rather than a
+    // timeline (About's frame as it resizes), timed to when the current frame is seen.
+    click(voice) {
+      if (!ready(buffer)) return
+      play(startFor((CLIP.hit - CLIP.from) / voice.rate), voice)
+    },
+
+    // The context is shared: closing just stops this ratchet from playing.
     close() {
-      events.forEach((e) => window.removeEventListener(e, unlock))
-      ctx.close().catch(() => {})
+      closed = true
     },
   }
 }

@@ -1,0 +1,321 @@
+/*
+ * About: off-white to an off-black grid, the text in its middle cell. Placed and sized from JS
+ * (About.jsx); this holds the look.
+ */
+.about {
+  --paper: #f3f1ec;
+  --ink: #f3f1ec;
+  --base: #0a0a0b;
+  --band: #121214;
+  --about-fs: 48px;
+
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  color: var(--ink);
+}
+
+.about__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Over the laptop's screen: the page goes plain before the first tile opens. */
+.about__plate {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  opacity: 0;
+}
+
+.about__grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Behind the cells once they've all landed (see About.jsx): seams between them show dark. */
+.about__back {
+  fill: var(--base);
+  visibility: hidden;
+}
+
+.about__cell {
+  fill: var(--base);
+  shape-rendering: crispEdges;
+}
+
+.about__cell.is-band {
+  fill: var(--band);
+}
+
+.about__lines,
+.about__cross {
+  fill: none;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+  opacity: var(--chrome, 0);
+}
+
+.about__lines {
+  stroke: rgb(243 241 236 / 0.09);
+}
+
+.about__cross {
+  stroke: rgb(243 241 236 / 0.55);
+}
+
+/* The section's name, top-left, set like the nav's links and level with them. */
+.about__label {
+  position: absolute;
+  left: calc(clamp(16px, 3.2vw, 44px) + 8px);
+  top: clamp(16px, 2.6vw, 32px);
+  display: flex;
+  align-items: center;
+  height: clamp(26px, 2.6vw, 34px);
+  margin: 0;
+  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  opacity: 0;
+}
+
+/* The frame: the middle cell. It clips its text, so a line is cut as the frame narrows. */
+.about__frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.about__caret {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 34%;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  animation: about-caret 1.05s steps(1) infinite;
+}
+
+@keyframes about-caret {
+  50% {
+    visibility: hidden;
+  }
+}
+
+.about__line {
+  --shift: 0px;
+
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: none;
+  margin: 0;
+  transform: translate(calc(-50% + var(--shift)), -50%);
+  white-space: nowrap;
+  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--about-fs);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+
+/* A word, rising through its own mask. */
+.about__w {
+  display: inline-block;
+  overflow: hidden;
+  padding: 0.1em 0 0.16em;
+  margin: -0.1em 0 -0.16em;
+  vertical-align: bottom;
+}
+
+.about__w.is-dim {
+  color: rgb(243 241 236 / 0.42);
+}
+
+.about__wi {
+  display: inline-block;
+  transform: translateY(110%);
+}
+
+/* The graduation cap on the first line's frame: charcoal, a gold tassel. */
+.about__cap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.about__cap-band {
+  fill: #2b2b2e;
+}
+
+.about__cap-shade {
+  fill: #1c1c1f;
+}
+
+.about__cap-edge {
+  fill: #232326;
+}
+
+.about__cap-board {
+  fill: #3a3a3e;
+  stroke: rgb(243 241 236 / 0.14);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.about__cap-cord {
+  fill: none;
+  stroke: #e9ad2c;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.about__cap-button,
+.about__cap-knot {
+  fill: #e9ad2c;
+}
+
+.about__cap-fringe {
+  fill: #f2b631;
+}
+
+.about__cap-strand {
+  fill: none;
+  stroke: #c8861a;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+/* The vine round the last line's frame: deep greens, rose red, a warm white heart; dark outlines, as
+   if inked. Stroke widths are in its own units (1/100 of the type size), so they scale with the type. */
+.about__vines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.about__stalk {
+  fill: none;
+  stroke: #2b5a39;
+  stroke-width: 4.2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+
+.about__leaf-body,
+.about__bud {
+  fill: #1d4a2e;
+  stroke: #07150d;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.about__bud {
+  fill: #7a1530;
+}
+
+.about__leaf-vein {
+  fill: none;
+  stroke: #4f8a5e;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.about__petal-body {
+  fill: #9e1636;
+  stroke: #36040f;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.about__petal-vein {
+  fill: none;
+  stroke: #c9415e;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.about__heart-out {
+  fill: #f4ead0;
+  stroke: #0a0a0b;
+  stroke-width: 1.8;
+}
+
+.about__heart-in {
+  fill: #e3c97e;
+}
+
+/* The eyes. */
+.about__eye {
+  display: block;
+  height: 1em;
+  width: auto;
+  aspect-ratio: 76 / 70;
+  overflow: visible;
+}
+
+/* Bright white, black pupils; a dark edge parts the two where they overlap. */
+.about__white {
+  fill: #fff;
+  stroke: var(--base);
+  stroke-width: 3;
+}
+
+.about__pupil {
+  fill: var(--base);
+}
+
+.about__ask {
+  display: inline-block;
+  opacity: 0;
+  transform-origin: 50% 85%;
+}
+
+.about__ask.is-wobble {
+  animation: about-ask 1s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+@keyframes about-ask {
+  30% {
+    rotate: 10deg;
+  }
+  60% {
+    rotate: -5deg;
+  }
+  100% {
+    rotate: 0deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about__caret,
+  .about__ask.is-wobble {
+    animation: none;
+  }
+}

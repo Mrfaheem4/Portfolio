@@ -15,6 +15,13 @@
   padding: clamp(16px, 2.6vw, 32px) clamp(16px, 3.2vw, 44px);
   color: var(--nav-ink);
   pointer-events: none; /* only the links take the pointer: the hero's figure stays reachable */
+  transition: color 300ms ease;
+}
+
+/* Over a dark section (About's grid), the nav turns light. */
+:root[data-surface='dark'] .nav {
+  --nav-ink: #f3f1ec;
+  --nav-bg: #0a0a0b;
 }
 
 .nav__link {
