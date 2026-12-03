@@ -86,6 +86,15 @@ export default function App() {
     }
   }, [])
 
+  // About settling onto a line: a short glide there, unless a hold has the scroll. Any new scroll
+  // input takes over from it.
+  const settleScroll = useCallback((y) => {
+    const lenis = lenisRef.current
+    if (!lenis || holds.current || lenis.isStopped) return
+    const far = Math.abs(y - lenis.scroll) / window.innerHeight
+    lenis.scrollTo(y, { duration: Math.min(0.9, 0.45 + far * 0.6), easing: (t) => 1 - (1 - t) ** 3 })
+  }, [])
+
   const handleDone = useCallback(() => {
     markSeen()
     setLoading(false)
@@ -105,7 +114,7 @@ export default function App() {
         <div className="stage" style={{ height: `${(1 + HERO_RUN + ABOUT_RUN) * 100}svh` }}>
           <div className="stage__pin">
             <Hero key={`hero-${run}`} play={!loading} onIntroDone={handleIntroDone} onHold={holdScroll} />
-            <About onHold={holdScroll} />
+            <About onHold={holdScroll} onSettle={settleScroll} />
           </div>
           <span
             id="about"

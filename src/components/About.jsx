@@ -74,6 +74,30 @@ const VINE_LAG = 0.12 // the second corner's piece starts this much later (of th
 const VINE_SIZE = 1.8 // the vine's scale against the type (its units are 1/100 of the type size)
 const VINE_ON_EDGE = 28 // its units: each piece moves in by this, so its stalks run along the frame's edges
 
+// Round "What do I think?": question marks (drawn here, in the type's colours) pop up all round the frame
+// once its own mark has dropped in, and pop away as the line leaves.
+const ASKS_IN = 1.1 // s, all of them
+const ASKS_OUT = 0.4 // s
+const ASKS_EACH = 0.32 // of the pop-in: each mark's own pop
+const ASKS = (() => {
+  let seed = 7
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+  const n = 18
+  const order = Array.from({ length: n }, (_, i) => i).sort(() => rnd() - 0.5)
+  return Array.from({ length: n }, (_, i) => {
+    const size = 0.4 + rnd() ** 1.6 * 0.85 // × the type size
+    return {
+      at: (i + 0.15 + rnd() * 0.7) / n, // where round the frame (0 → 1, clockwise from its top-left)
+      off: 0.25 + rnd() * 1.3 + size * 0.4, // out from the frame's edge, × the type size
+      size,
+      tilt: (rnd() * 2 - 1) * 28, // deg
+      from: (order[i] / n) * (1 - ASKS_EACH), // when it pops, of the pop-in
+      bob: -rnd() * 3, // s: its idle bob's phase
+      tone: rnd() < 0.22 ? 'rose' : size < 0.7 ? 'dim' : 'ink', // the small ones quieter; a few in the vine's red
+    }
+  })
+})()
+
 const clamp01 = (v) => Math.min(1, Math.max(0, v))
 const part = (q, [a, b]) => clamp01((q - a) / (b - a))
 const ease = (v) => (v < 0.5 ? 4 * v * v * v : 1 - (-2 * v + 2) ** 3 / 2) // cubic in-out
@@ -84,15 +108,25 @@ const px = (v) => Math.round(v * 10) / 10
 
 const EYE_AT = LINES.findIndex((l) => l.includes(EYE))
 const ASK_AT = LINES.findIndex((l) => l.includes(ASK))
+// Settling: when the scroll comes to rest part-way between lines, it glides on to the nearest line's
+// resting place (fully in, before it starts to leave), so a line is never left half in.
+const SETTLE_IDLE = 140 // ms without scrolling before it counts as at rest
+const STOPS = T.slots.map(([, inTo, outFrom], i) => {
+  if (i === T.slots.length - 1) return (inTo + 1) / 2 // the last line stays: past its vine's start
+  const from = i === ASK_AT ? T.ask[1] : inTo // the question's rest is with its mark in
+  return (from + outFrom) / 2
+})
 const word = (w) => (typeof w === 'string' ? { t: w } : w)
 
-export default function About({ onHold }) {
+export default function About({ onHold, onSettle }) {
   const rootRef = useRef(null)
   // Read through a ref, so a new callback never restarts the effect.
   const onHoldRef = useRef(onHold)
+  const onSettleRef = useRef(onSettle)
   useEffect(() => {
     onHoldRef.current = onHold
-  }, [onHold])
+    onSettleRef.current = onSettle
+  }, [onHold, onSettle])
 
   useEffect(() => {
     const root = rootRef.current
@@ -118,6 +152,8 @@ export default function About({ onHold }) {
     const capEl = $('.about__cap')
     const capHat = $('.about__hat')
     const capTassel = $('.about__tassel')
+    const askLayer = $('.about__asks')
+    const askMarks = $$('.about__qm')
     const vines = $$('.about__vine').map((g) => ({
       g,
       stalks: [...g.querySelectorAll('.about__stalk')],
@@ -353,6 +389,62 @@ export default function About({ onHold }) {
         },
       })
     }
+    // The question marks round the frame: a (0 → 1) pops them in, one after another.
+    const asks = { a: 0 }
+    let asking = null
+    const placeAsks = () => {
+      askLayer.style.visibility = asks.a > 0 ? 'visible' : 'hidden'
+      if (asks.a <= 0 || !frameBox || !geo) return
+      const { fs, vw, vh } = geo
+      const [x0, y0, x1, y1] = frameBox
+      const cx = (x0 + x1) / 2
+      const cy = (y0 + y1) / 2
+      ASKS.forEach((m, i) => {
+        const el = askMarks[i]
+        const p = part(asks.a, [m.from, m.from + ASKS_EACH])
+        if (p <= 0) {
+          el.style.opacity = '0'
+          return
+        }
+        // Round the frame, grown by this mark's offset: along the top, down the right, back along
+        // the bottom, up the left.
+        const size = m.size * fs
+        const hx = (x1 - x0) / 2 + m.off * fs
+        const hy = (y1 - y0) / 2 + m.off * fs
+        let d = m.at * 4 * (hx + hy)
+        let x
+        let y
+        if (d < 2 * hx) [x, y] = [-hx + d, -hy]
+        else if ((d -= 2 * hx) < 2 * hy) [x, y] = [hx, -hy + d]
+        else if ((d -= 2 * hy) < 2 * hx) [x, y] = [hx - d, hy]
+        else [x, y] = [-hx, hy - (d - 2 * hx)]
+        const edge = size / 2 + 8
+        x = Math.min(vw - edge, Math.max(edge, cx + x))
+        y = Math.min(vh - edge, Math.max(edge, cy + y))
+        const e = back(p, 2.4)
+        el.style.width = `${px(size)}px`
+        el.style.opacity = String(px(Math.min(1, p * 4) * 10) / 10)
+        el.style.transform = `translate(${px(x - size / 2)}px, ${px(y - size / 2)}px) rotate(${px(m.tilt + (1 - out(p)) * -40)}deg) scale(${r2(e)})`
+      })
+    }
+    const asksTo = (want) => {
+      if (asking?.vars.a === want || (!asking && asks.a === want)) return
+      asking?.kill()
+      if (reduced) {
+        asks.a = want
+        placeAsks()
+        return
+      }
+      asking = gsap.to(asks, {
+        a: want,
+        duration: (want ? ASKS_IN : ASKS_OUT) * Math.abs(want - asks.a),
+        ease: 'none', // each mark eases its own pop
+        onUpdate: placeAsks,
+        onComplete: () => {
+          asking = null
+        },
+      })
+    }
     let switching = null
     const render = (q = lastQ) => {
       // While the hero's dive plays on its own, About hasn't been reached, whatever the scroll says.
@@ -507,6 +599,8 @@ export default function About({ onHold }) {
       const [c0, c1, c2] = T.slots[0]
       capTo(q >= (c0 + c1) / 2 && q < c2 ? 1 : 0) // while the first line is up
       if (cap.c > 0) placeCap()
+      asksTo(q >= T.ask[1] && q < T.slots[ASK_AT][2] ? 1 : 0) // once its mark is in, till the line leaves
+      if (asks.a > 0) placeAsks()
 
       // The eyes: their look around plays once the line is in, and rewinds if we go back.
       if (q >= T.look && !looked) {
@@ -530,6 +624,32 @@ export default function About({ onHold }) {
         render(self.progress)
       },
     })
+    // Settling onto a line (see STOPS): once the scroll has been still a moment, and not while a
+    // finger is still on the screen, a hold is on, or the dive is playing.
+    let settleTimer = 0
+    let touching = false
+    const settle = () => {
+      if (touching || holding || stageState.diving) return
+      const q = trigger.progress
+      if (q <= HOLD_AT + 0.01 || q >= STOPS[STOPS.length - 1]) return
+      const stop = STOPS.reduce((a, b) => (Math.abs(b - q) < Math.abs(a - q) ? b : a))
+      const y = trigger.start + stop * (trigger.end - trigger.start)
+      if (Math.abs(y - window.scrollY) < 2) return
+      onSettleRef.current?.(y)
+    }
+    const onScroll = () => {
+      clearTimeout(settleTimer)
+      settleTimer = setTimeout(settle, SETTLE_IDLE)
+    }
+    const onTouch = (e) => {
+      touching = e.type === 'touchstart'
+      if (!touching) onScroll()
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('touchstart', onTouch, { passive: true })
+    window.addEventListener('touchend', onTouch, { passive: true })
+    window.addEventListener('touchcancel', onTouch, { passive: true })
+
     // The type's widths change once the web font is in.
     document.fonts?.ready.then(() => {
       geo = null
@@ -542,6 +662,12 @@ export default function About({ onHold }) {
       switching?.kill()
       growing?.kill()
       capping?.kill()
+      asking?.kill()
+      clearTimeout(settleTimer)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('touchstart', onTouch)
+      window.removeEventListener('touchend', onTouch)
+      window.removeEventListener('touchcancel', onTouch)
       release()
       ratchet.close()
       window.removeEventListener('resize', onWindowResize)
@@ -606,6 +732,16 @@ export default function About({ onHold }) {
         ))}
       </div>
       {/* The graduation cap on the first line's frame (drawn 200 × 130; placed from JS). */}
+      <div className="about__asks" aria-hidden="true">
+        {ASKS.map((m, i) => (
+          <span key={i} className={`about__qm is-${m.tone}`} style={{ '--bob': `${m.bob}s` }}>
+            <svg viewBox="0 0 100 100">
+              <path d="M31 35C31 20 42 11 55 11C69 11 78 20 78 32C78 43 71 48 64 53C57 58 54 62 54 70" />
+              <circle cx="54" cy="88" r="7.5" />
+            </svg>
+          </span>
+        ))}
+      </div>
       <svg className="about__cap" aria-hidden="true">
         <g className="about__hat">
           {/* The skull: a short band under the board, its bottom curved. */}
