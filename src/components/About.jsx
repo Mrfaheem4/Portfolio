@@ -62,6 +62,9 @@ const SIGN_OUT = 0.5 // s
 const SIGN_WRITE = [0.18, 0.78] // of SIGN_IN: the signature written
 const SIGN_NOD = [0.72, 1] // the "see the work" nod
 
+// The heading over the frame, one for each line: it changes with the line.
+const HEADINGS = ['About me', 'What I love', 'What I make', 'The aim', 'A question', 'My answer']
+
 const SAY = 'A software engineer to be (BS Software Engineering, NUST, class of 2028, based in Islamabad), in love with dynamic sites and gorgeous pages that mesmerize the eye. What do I think? Software is meant to be beautiful.'
 
 // The switch to the dark grid plays on its own clock once About is reached (and back, all of it,
@@ -232,6 +235,7 @@ export default function About({ onHold, onSettle }) {
     const frame = $('.about__frame')
     const caret = $('.about__caret')
     const labels = $$('.about__label')
+    const headings = $$('.about__label-i')
     const lines = $$('.about__line').map((el) => ({
       el,
       words: [...el.querySelectorAll('.about__wi')],
@@ -804,7 +808,11 @@ export default function About({ onHold, onSettle }) {
         }
         crossPath.setAttribute('d', x2)
       }
-      for (const el of labels) el.style.opacity = String(chrome)
+      for (const el of labels) {
+        el.style.opacity = String(chrome)
+        // Centred in the cell above the bands.
+        el.style.transform = `translate(-50%, -50%) translateY(${px(ys[1] / 2)}px)`
+      }
 
       // The text, in the frame (which clips it).
       frame.style.transform = `translate(${fx0}px, ${fy0}px)`
@@ -826,6 +834,14 @@ export default function About({ onHold, onSettle }) {
           const eout = ease(part(pout, [k * st, k * st + len]))
           el.style.transform = `translateY(${px((1 - ein) * 110 - eout * 110)}%)`
         })
+      })
+      // The heading: each line's rises in as its line does and leaves with it (the first is up
+      // from the start, with the grid).
+      headings.forEach((el, i) => {
+        const [i0, i1, o0, o1] = T.slots[i]
+        const hin = i === 0 ? 1 : ease(part(q, [i0, i1]))
+        const hout = ease(part(q, [o0, o1]))
+        el.style.transform = `translateY(${px((1 - hin) * 130 - hout * 130)}%)`
       })
       // The question mark: dropped in with a tilt, the line shifting to make room.
       const ap = part(q, T.ask)
@@ -937,7 +953,11 @@ export default function About({ onHold, onSettle }) {
         <path className="about__cross" />
       </svg>
       <p className="about__label" aria-hidden="true">
-        About
+        {HEADINGS.map((h) => (
+          <span key={h} className="about__label-i">
+            {h}
+          </span>
+        ))}
       </p>
       <div className="about__frame" aria-hidden="true">
         <span className="about__caret" />

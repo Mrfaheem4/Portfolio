@@ -73,21 +73,30 @@
   stroke: rgb(243 241 236 / 0.55);
 }
 
-/* The section's name, top-left, set like the nav's links and level with them. */
+/* The heading over the frame: centred in the cell above the bands (placed from JS), one per line,
+   each masked so it rises in and out with its line. */
 .about__label {
   position: absolute;
-  left: calc(clamp(16px, 3.2vw, 44px) + 8px);
-  top: clamp(16px, 2.6vw, 32px);
-  display: flex;
-  align-items: center;
-  height: clamp(26px, 2.6vw, 34px);
+  top: 0;
+  left: 50%;
+  display: grid;
+  overflow: hidden;
   margin: 0;
+  padding: 0.08em 0.1em;
   font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
-  font-size: 14px;
+  font-size: clamp(20px, 2vw, 30px);
   font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--ink);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-align: center;
+  color: #fff;
   opacity: 0;
+}
+
+.about__label-i {
+  grid-area: 1 / 1;
+  transform: translateY(130%);
 }
 
 /* The frame: the middle cell. It clips its text, so a line is cut as the frame narrows. */
