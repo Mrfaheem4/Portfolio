@@ -187,7 +187,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -211,7 +211,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
   font-size: clamp(96px, 21vw, 360px); /* "Hello" spans about half the screen */
   font-weight: 700;
   letter-spacing: -0.045em;
@@ -255,21 +255,6 @@
 }
 
 /*
- * ── The tools strip (LogoLoop), along the bottom once "Hello" has settled ───────────────────────
- * Transparent, so the rig lines carry on behind the logos. Above the lines, below the invert
- * circle, which has gone by the time it mounts.
- */
-.hero__stack {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: clamp(24px, 6svh, 64px);
-  z-index: 2;
-  padding: 12px 0 22px; /* room for the hover name under each logo */
-  color: var(--ink);
-}
-
-/*
  * ── The introduction ────────────────────────────────────────────────────────────────────────────
  * "I’m" and "Faheem": the same type as "Hello", placed and scaled from JS (origin top-left).
  */
@@ -278,7 +263,7 @@
   left: 0;
   top: 0;
   display: block;
-  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
   font-size: clamp(96px, 21vw, 360px);
   font-weight: 700;
   letter-spacing: -0.045em;
@@ -361,7 +346,7 @@
 }
 
 /*
- * The spec sheets: engineering tags stacked above and below the name, in the rig's monospace.
+ * The spec sheets: engineering tags stacked above and below the name, in the site's type.
  * Placed from JS off the final rig box. Once the introduction is done, each line wipes in left to
  * right (like it's being typed out), one after another.
  */
@@ -373,7 +358,7 @@
   flex-direction: column;
   gap: 14px; /* between groups */
   padding-left: 10px; /* clear of the rig's left line */
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
   font-size: 11px;
   font-weight: 500;
   line-height: 1.6;
@@ -445,7 +430,7 @@
 
 /* The word on the laptop's screen as the lid opens (Hero.jsx: SCREEN_WORD). */
 .laptop-svg .hero__screen-word text {
-  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
   font-weight: 500;
   letter-spacing: -0.02em;
   text-anchor: middle;

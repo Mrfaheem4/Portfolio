@@ -1,0 +1,512 @@
+/* Toolkit (Toolkit.jsx). Pulled up over Work's way out: its view sits exactly on Work's when Work's
+   lets go, drawn the same (Work.css: the room, the grid, the grain; shared with .tk__pin), so the
+   takeover can't be seen. Then the sign turns, and the sheet goes light. */
+.tk {
+  --ink: #f3f1ec;
+  --red: #6e0b14; /* a deep blood red: the glow, the script, a tool pointed at */
+
+  position: relative;
+  z-index: 3; /* over Work */
+  margin-top: -100svh;
+  color: var(--ink);
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+}
+
+.tk.is-light {
+  --ink: #0b0b0b;
+}
+
+.tk__pin {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100svh;
+  padding: clamp(72px, 12svh, 120px) clamp(20px, 5vw, 80px) clamp(28px, 6svh, 72px);
+  overflow: clip;
+  visibility: hidden; /* until Work's view lets go */
+}
+
+.tk.is-here .tk__pin {
+  visibility: visible;
+}
+
+.tk__pin > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── The light sheet: warm white, black hairlines, a fine dark grain, the edges barely shaded ── */
+.tk.is-light .tk__pin {
+  background: #f4f2ed;
+}
+
+.tk.is-light .tk__pin::before {
+  background-image:
+    linear-gradient(rgb(11 11 11 / 0.085) 2px, transparent 2px),
+    linear-gradient(90deg, rgb(11 11 11 / 0.085) 2px, transparent 2px);
+}
+
+.tk.is-light .tk__pin::after {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 85% 80% at 50% 50%, transparent 60%, rgb(60 40 30 / 0.07));
+}
+
+/* ── The glow round the pointer: Work's blue on the dark; on the light sheet, the red ────────── */
+.tk__pin > .tk__glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background-image:
+    linear-gradient(rgb(38 70 235 / 0.75) 2px, transparent 2px),
+    linear-gradient(90deg, rgb(38 70 235 / 0.75) 2px, transparent 2px),
+    radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.3) 0.8px, transparent 1.4px),
+    radial-gradient(ellipse at center, rgb(16 32 140 / 0.42), rgb(16 32 140 / 0.16));
+  background-size: 72px 72px, 72px 72px, 12px 12px, 100% 100%;
+  background-position: center;
+  mask-image: radial-gradient(
+    circle 480px at var(--gx, 50%) var(--gy, 50%),
+    rgb(0 0 0 / 0.85),
+    rgb(0 0 0 / 0.55) 22%,
+    rgb(0 0 0 / 0.28) 45%,
+    rgb(0 0 0 / 0.1) 68%,
+    transparent
+  );
+  transition: opacity 0.6s ease;
+}
+
+.tk.is-light .tk__pin > .tk__glow {
+  background-image:
+    linear-gradient(rgb(110 11 20 / 0.6) 2px, transparent 2px),
+    linear-gradient(90deg, rgb(110 11 20 / 0.6) 2px, transparent 2px),
+    radial-gradient(circle at 50% 50%, rgb(110 11 20 / 0.35) 0.8px, transparent 1.4px),
+    radial-gradient(ellipse at center, rgb(110 11 20 / 0.1), rgb(110 11 20 / 0.03));
+}
+
+.tk__pin.is-lit > .tk__glow {
+  opacity: 0.85;
+}
+
+.tk__pin > .tk__defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* ── The sign: "Toolkit", turned half about its upright. Two faces, each the right way round ─── */
+.tk__title,
+.tk__slot {
+  font-size: clamp(64px, 10vw, 156px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.tk__pin > .tk__title {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  margin: 0;
+  perspective: 1600px;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+}
+
+.tk__rise {
+  display: block;
+  visibility: hidden; /* until it comes in (Toolkit.jsx) */
+  opacity: 0;
+}
+
+.tk__sign {
+  position: relative;
+  display: block;
+  transform-style: preserve-3d;
+}
+
+.tk__face {
+  display: block;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.tk__face--front {
+  position: relative;
+  color: #f3f1ec;
+}
+
+/* The front, as a drawing: the word in outline (the grid shows through), a dimension line over it
+   with its width, and two tags under it, in the site's sans. */
+.tk__outline {
+  display: block;
+  /* Drawn solid, then kept as just a hairline ring round its edge (the #tk-outline filter in
+     Toolkit.jsx): unlike a text stroke, it doesn't trace the variable font's overlapping parts. */
+  color: #f3f1ec;
+  filter: url(#tk-outline);
+}
+
+.tk__dim-top,
+.tk__tag {
+  position: absolute;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: max(11px, 0.08em);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  color: rgb(243 241 236 / 0.62);
+}
+
+.tk__dim-top {
+  left: 0;
+  right: 0;
+  top: -0.34em;
+  font-size: inherit;
+  height: 0;
+}
+
+.tk__dim-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -6px;
+  height: 12px;
+  border-inline: 1px solid rgb(243 241 236 / 0.5);
+  transform-origin: 50% 50%;
+}
+
+.tk__dim-rule::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px solid rgb(243 241 236 / 0.5);
+}
+
+.tk__dim-w {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  padding: 0 0.7em;
+  background: #0a0a0b;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: max(11px, 0.08em);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: rgb(243 241 236 / 0.75);
+  font-variant-numeric: tabular-nums;
+}
+
+.tk__tag {
+  bottom: -1.9em; /* (in its own size) */
+}
+
+.tk__tag--l {
+  left: 0;
+}
+
+.tk__tag--r {
+  right: 0;
+}
+
+.tk__face--back {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  color: #0b0b0b;
+  transform: translateX(-50%) rotateY(180deg);
+}
+
+/* "kit", in a script (Great Vibes): fine and small by nature, so set larger, onto the same line. */
+.tk__kit {
+  margin-left: 0.04em;
+  font-family: 'Great Vibes', cursive;
+  font-size: 1.42em;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 0;
+  color: var(--red);
+}
+
+/* Where the heading ends up: at the top, centred (as About's and Work's). Measured, not seen. */
+.tk__pin > .tk__slot {
+  align-self: center;
+  margin: 0 0 clamp(24px, 6svh, 64px);
+  font-size: clamp(40px, 4.6vw, 72px);
+  visibility: hidden;
+}
+
+/* ── The sheet: four groups, each under a dimension line ─────────────────────────────────────── */
+.tk__sheet {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 48px);
+  align-content: start;
+  width: 100%;
+  max-width: 1240px;
+  margin: auto; /* centred in the room under the heading */
+  padding-bottom: clamp(0px, 4svh, 40px);
+  /* shrunk to fit a short screen (Toolkit.jsx) */
+  transform: scale(var(--fit, 1));
+  transform-origin: 50% 0;
+}
+
+.tk__dim {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 2px 10px;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: rgb(11 11 11 / 0.78);
+}
+
+
+.tk__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: rgb(11 11 11 / 0.6);
+  transform-origin: 0 50%;
+}
+
+.tk__tick {
+  position: absolute;
+  bottom: -5px;
+  width: 1px;
+  height: 11px;
+  background: rgb(11 11 11 / 0.6);
+}
+
+.tk__tick:first-child {
+  left: 0;
+}
+
+.tk__tick:last-child {
+  right: 0;
+}
+
+.tk__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A tool: a small square, its logo over its name; the logo quiet, in the sheet's ink, until it's
+   pointed at, then in its own colours. */
+.tk__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 84px;
+  padding: 12px 6px 10px;
+  border: 1px solid rgb(11 11 11 / 0.12);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.5);
+  color: #0b0b0b;
+  font: 500 12px/1.2 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 260ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 260ms ease,
+    background-color 260ms ease,
+    box-shadow 260ms ease;
+}
+
+.tk__tile img {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  filter: grayscale(1) brightness(0.3);
+  opacity: 0.7;
+  transition:
+    filter 260ms ease,
+    opacity 260ms ease;
+}
+
+.tk__tile span {
+  max-width: 100%;
+}
+
+.tk__tile.is-on {
+  transform: translateY(-2px);
+  border-color: var(--red);
+  background: #fff;
+  box-shadow: 0 10px 22px -14px rgb(110 11 20 / 0.55);
+}
+
+.tk__tile.is-on img {
+  filter: none;
+  opacity: 1;
+}
+
+.tk__tile:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
+.tk__tile:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* What it's for and where it's used, written out under its group. */
+.tk__note {
+  min-height: 2.8em;
+  margin: 12px 2px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgb(11 11 11 / 0.7);
+}
+
+.tk__note em {
+  font-style: normal;
+  color: var(--red);
+}
+
+.tk__note-text {
+  display: block;
+  animation: tk-write 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes tk-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* ── Narrow: two groups a row; each tool a small square, its logo over its name ─────────────── */
+@media (max-width: 900px) {
+  .tk__sheet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 16px;
+  }
+}
+
+/* Phones: a group to a row, its tools five across, so each name fits whole. */
+@media (max-width: 560px) {
+  .tk__pin {
+    padding-top: clamp(64px, 10svh, 96px);
+  }
+
+  .tk__sheet {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .tk__tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 14px;
+  }
+
+  .tk__tile {
+    gap: 5px;
+    min-height: 58px;
+    padding: 8px 3px 6px;
+    font-size: 10px;
+  }
+
+  .tk__tile img {
+    width: 20px;
+    height: 20px;
+  }
+
+  .tk__dim {
+    font-size: 12px;
+  }
+
+  .tk__note {
+    min-height: 1.4em;
+    margin-top: 8px;
+    font-size: 11px;
+  }
+}
+
+/* Short phones: the same, tighter, so the whole sheet still fits the screen. */
+@media (max-width: 560px) and (max-height: 760px) {
+  .tk__pin {
+    padding-top: 60px;
+    padding-bottom: 16px;
+  }
+
+  .tk__pin > .tk__slot {
+    margin-bottom: 14px;
+  }
+
+  .tk__sheet {
+    gap: 8px;
+  }
+
+  .tk__tiles {
+    margin-top: 10px;
+  }
+
+  .tk__tile {
+    min-height: 46px;
+    gap: 3px;
+    padding: 6px 2px 4px;
+  }
+
+  .tk__tile img {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+/* Short and wide (a phone on its side): the four groups side by side, the least height they can
+   take; then shrunk to fit if still too tall (Toolkit.jsx). */
+@media (max-height: 520px) and (min-aspect-ratio: 4 / 3) {
+  .tk__pin {
+    padding-top: 56px;
+    padding-bottom: 12px;
+  }
+
+  .tk__pin > .tk__slot {
+    margin-bottom: 12px;
+    font-size: clamp(28px, 7svh, 44px);
+  }
+
+  .tk__sheet {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .tk__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tk__note {
+    min-height: 1.4em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tk__note-text {
+    animation: none;
+  }
+}

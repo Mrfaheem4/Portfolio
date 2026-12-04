@@ -79,7 +79,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
   font-size: calc(var(--ring) * 0.3px);
   font-weight: 300;
   font-variant-numeric: tabular-nums; /* fixed-width digits so the number doesn't jitter */
@@ -95,7 +95,7 @@
      (Must be on a block, not the grid/flex container, or it's ignored.) */
   text-box: trim-both cap alphabetic;
 }
-/* No text-box support (Firefox, older Safari): Manrope's ascent/descent put the ink ~2.5% low. */
+/* No text-box support (Firefox, older Safari): the face's ascent/descent put the ink ~2.5% low. */
 @supports not (text-box: trim-both cap alphabetic) {
   .loader__num {
     transform: translateY(-0.025em);

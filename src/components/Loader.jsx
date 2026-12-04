@@ -48,7 +48,7 @@ const SWELL_PEAK_AT = 0.4
 CustomEase.create('swellOut', '0.23, 1, 0.32, 1')
 CustomEase.create('swellBack', '0.77, 0, 0.175, 1')
 const SCALE_PEAK = 1.04
-const WEIGHT = 300 // Manrope Light, the resting weight
+const WEIGHT = 300 // Light, the resting weight
 const WEIGHT_PEAK = 700
 const STROKE_PEAK = 6 // px at the peak (resting is --stroke-px, 12)
 
@@ -85,7 +85,7 @@ const crossesAt = (p) => DURATION * (1 - Math.cbrt(1 - p))
 
 function whenAssetsReady() {
   const fonts = document.fonts
-    ? Promise.all([document.fonts.load('300 1em Manrope'), document.fonts.ready])
+    ? Promise.all([document.fonts.load('300 1em "Cabinet Grotesk"'), document.fonts.ready])
     : Promise.resolve()
   const load =
     document.readyState === 'complete'

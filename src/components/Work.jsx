@@ -21,6 +21,10 @@ import './Work.css'
 const TICK = { rate: 1.04, volume: 0.06 }
 const PER_PROJECT = 70 // svh of scroll for each project
 const STEP_GAP = 140 // ms: a fast scroll past several projects moves the stack one at a time, this apart
+// After the last project: a stretch (× the view) where Work's text and cards fade out and leave the
+// grid as it is, for the Toolkit to take over (Toolkit.jsx, pulled up over this).
+export const WORK_EXIT = 0.7
+const EXIT_DONE = 0.12 // …faded out this far (× the view) before the Toolkit takes over
 
 export default function Work() {
   const [at, setAt] = useState(0)
@@ -61,7 +65,7 @@ export default function Work() {
       // Work waits over the stage while About turns into a card (lib/aboutOutro.js): its own scroll
       // starts once that's done.
       start: () => `top+=${window.innerHeight * OUTRO_RUN} top`,
-      end: 'bottom bottom',
+      end: () => `bottom-=${window.innerHeight * WORK_EXIT} bottom`,
       onToggle: (self) => {
         if (self.isActive) setEntries((e) => e + 1)
       },
@@ -72,8 +76,30 @@ export default function Work() {
         if (!timer) step()
       },
     })
+    // The way out: the text and the cards fade (one value, --exit, as the heading and the project
+    // are remounted as they change); the grid stays.
+    const pin = sectionRef.current.querySelector('.work__pin')
+    const exit = ScrollTrigger.create({
+      trigger: sectionRef.current,
+      start: () => `bottom-=${window.innerHeight * WORK_EXIT} bottom`,
+      end: () => `bottom-=${window.innerHeight * EXIT_DONE} bottom`,
+      onUpdate: (self) => {
+        const v = 1 - self.progress
+        pin.style.setProperty('--exit', String(Math.round(v * 1000) / 1000))
+        pin.classList.toggle('is-gone', v < 0.02)
+      },
+      onLeave: () => {
+        pin.style.setProperty('--exit', '0')
+        pin.classList.add('is-gone')
+      },
+      onLeaveBack: () => {
+        pin.style.removeProperty('--exit')
+        pin.classList.remove('is-gone')
+      },
+    })
     return () => {
       trigger.kill()
+      exit.kill()
       clearTimeout(timer)
     }
   }, [])
@@ -136,7 +162,7 @@ export default function Work() {
         // Pulled up over the stage's last screen and the way out of About (Work waits there,
         // see-through, while About turns into a card: lib/aboutOutro.js).
         marginTop: `-${(1 + OUTRO_RUN) * 100}svh`,
-        height: `calc(${(1 + OUTRO_RUN) * 100}svh + ${(PROJECTS.length - 1) * PER_PROJECT}svh)`,
+        height: `calc(${(1 + OUTRO_RUN + WORK_EXIT) * 100}svh + ${(PROJECTS.length - 1) * PER_PROJECT}svh)`,
       }}
     >
       {/* Where the nav's "Work" goes: past the way in, at the first project. */}

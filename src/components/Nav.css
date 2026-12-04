@@ -24,6 +24,12 @@
   --nav-bg: #0a0a0b;
 }
 
+/* Over the Toolkit's light sheet (from its turn on), dark on warm white. */
+:root[data-surface='light'] .nav {
+  --nav-ink: #0b0b0b;
+  --nav-bg: #f4f2ed;
+}
+
 .nav__link {
   pointer-events: auto;
 }
@@ -68,7 +74,7 @@
   padding: 6px 8px;
   border-radius: 6px;
   background: var(--nav-bg); /* the rig's lines break behind it, like its labels */
-  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
   font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.01em;

@@ -8,6 +8,7 @@ import Hero from './components/Hero.jsx'
 import Nav from './components/Nav.jsx'
 import About from './components/About.jsx'
 import Work from './components/Work.jsx'
+import Toolkit from './components/Toolkit.jsx'
 import { HERO_RUN, ABOUT_RUN, OUTRO_RUN } from './lib/stage.js'
 import { createAboutOutro } from './lib/aboutOutro.js'
 
@@ -151,6 +152,7 @@ export default function App() {
           />
         </div>
         <Work />
+        <Toolkit />
       </main>
 
       {import.meta.env.DEV && !loading && (

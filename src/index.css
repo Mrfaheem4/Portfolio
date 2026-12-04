@@ -9,7 +9,7 @@
   --ease-out-cubic: cubic-bezier(0.33, 1, 0.68, 1);
 
   color-scheme: dark;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -70,7 +70,7 @@ body {
   left: 14px;
   top: 12px;
   color: #f3f1ec;
-  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.01em;

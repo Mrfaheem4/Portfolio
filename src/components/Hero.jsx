@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import gsap from 'gsap'
-import LogoLoop from './LogoLoop.jsx'
 import { createRatchet, ratchetVoice, ratchetLock, RATCHET_NOTCHES, RATCHET_MIN_GAP } from '../lib/ratchetSound.js'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { HERO_RUN, stageState } from '../lib/stage.js'
@@ -71,29 +70,6 @@ const TRAIL_GOLD = '#e8b730'
 const TRAIL_GOLD_UNDER_FLIP = '#1544c7'
 const H_INK = '#f3f1ec' // the H's colour before the flip (the bitmap is only shown until it settles)
 
-// The tools strip along the bottom, in each logo's own colours; its name shows on hover.
-// Off on the landing page for now — kept, so it can come back (here or elsewhere) by flipping this.
-const SHOW_STACK = false
-const STACK = [
-  ['react', 'React'],
-  ['typescript', 'TypeScript'],
-  ['javascript', 'JavaScript'],
-  ['nextjs', 'Next.js'],
-  ['nodejs', 'Node.js'],
-  ['threejs', 'Three.js'],
-  ['electron', 'Electron'],
-  ['tailwindcss', 'Tailwind CSS'],
-  ['python', 'Python'],
-  ['cpp', 'C++'],
-  ['java', 'Java'],
-  ['mysql', 'MySQL'],
-  ['supabase', 'Supabase'],
-  ['vercel', 'Vercel'],
-  ['github', 'GitHub'],
-  ['vscode', 'VS Code'],
-  ['claude', 'Claude'],
-  ['antigravity', 'Antigravity'],
-].map(([file, title]) => ({ src: `/icons/${file}.svg`, alt: title, title }))
 
 // ── The introduction: "I’m" and "Faheem" drop into the rig (seconds) ────────────────────────────
 const BEAT = 0.5 // one even rhythm: "Hello" lands → "I’m" lands this far after
@@ -163,7 +139,7 @@ const SCRAMBLE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+=/<>[]{}'
 // "Faheem" drops onto the big line under "Hello I’m", the heaviest landing.
 const FA_TEXT = 'Faheem'
 const FA_AT = 0.5 // s after the rise starts: once "Hello I’m" has mostly cleared the line
-const FA_HIT = 1.2 // its sag and shake, × "I’m"'s
+const FA_HIT = 1.2 // its sag, × "I’m"'s
 const clamp01 = (v) => Math.min(1, Math.max(0, v))
 // The figure (a Hairline line drawing) lands last, beside the name, on the same beat.
 const FIG_HEIGHT = 1.0 // × the name block's height
@@ -206,7 +182,6 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
   const faRef = useRef(null)
   const localRefs = useRef({ im: {}, fa: {}, fig: {} }) // each word's own rig: { top, bottom, left, right }
   const bendRefs = useRef({}) // the bendable copies of the top/bottom lines
-  const stackRef = useRef(null)
   const figRef = useRef(null)
   const shadowRef = useRef(null)
   const darkenRef = useRef(null)
@@ -216,7 +191,6 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
   const diveRef = useRef(null) // the laptop through the dive (a screen-sized drawing)
   const sceneRef = useRef(null) // everything else on the landing (fades back as the dive starts)
   const lapApi = useRef(null)
-  const [settled, setSettled] = useState(false) // the intro has finished: bring in the tools strip
 
   useEffect(() => {
     const root = rootRef.current
@@ -413,9 +387,8 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       figEl.style.width = `${frameW}px`
       const fin = { l: text.l, r: fig.r, t: Math.min(text.t, fig.t), b: text.b }
 
-      // Frame a box in the space above the tools strip (never enlarging past full size).
-      const loopTop = SHOW_STACK ? vh - Math.min(64, Math.max(24, vh * 0.06)) - 76 : vh * (1 - FIT_TOP)
-      const area = { l: (vw * (1 - FIT_W)) / 2, r: (vw * (1 + FIT_W)) / 2, t: vh * FIT_TOP, b: loopTop - vh * 0.06 }
+      // Frame a box in the view (never enlarging past full size).
+      const area = { l: (vw * (1 - FIT_W)) / 2, r: (vw * (1 + FIT_W)) / 2, t: vh * FIT_TOP, b: vh * (1 - FIT_TOP) - vh * 0.06 }
       const fit = (b) => ({
         k: Math.min(1, (area.r - area.l) / (b.r - b.l), (area.b - area.t) / (b.b - b.t)),
         x: (b.l + b.r) / 2,
@@ -703,18 +676,6 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
     const ratchet = reduced ? { setCues() {}, update() {}, thud() {}, close() {} } : createRatchet()
     let cancelled = false
 
-    // The tools strip takes the knock: a short shake, mostly downward.
-    const shake = (k) => {
-      const el = stackRef.current
-      if (!el) return
-      gsap.to(el, {
-        keyframes: { x: [0, -5 * k, 4 * k, -2 * k, k, 0], y: [0, 5 * k, -2 * k, k, 0, 0], easeEach: 'sine.inOut' },
-        duration: 0.5,
-        ease: 'none',
-        overwrite: true,
-      })
-    }
-
     // A landing: the line dips under the word, rebounds a touch past straight, and settles. Without
     // the rebound it just dips and eases back.
     const sagAt = (t2, key, at, depth, rebound = 0.22) => {
@@ -769,7 +730,6 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       tl2.to(p2, { dropIm: 1, duration: DROP, ease: 'power2.in' }, DROP_AT)
       sagAt(tl2, 'sagIm', landIm, 1)
       tl2.to(p2, { mergeIm: 1, duration: MERGE, ease: 'expo.out' }, landIm)
-      tl2.call(shake, [1], landIm)
       tl2.call(() => ratchet.thud('im'), null, landIm)
 
       // "Hello I’m" rises to the top-left, and "Faheem" drops in beneath it.
@@ -781,7 +741,6 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       const landFa = riseAt + FA_AT + DROP
       tl2.to(p2, { dropFa: 1, duration: DROP, ease: 'power2.in' }, landFa - DROP)
       sagAt(tl2, 'sagFa', landFa, FA_HIT)
-      tl2.call(shake, [FA_HIT], landFa)
       tl2.call(() => ratchet.thud('fa'), null, landFa)
 
       // The figure: the last landing, a beat after "Faheem".
@@ -789,7 +748,6 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       tl2.to(p2, { dropFig: 1, duration: DROP, ease: 'power2.in' }, landFig - DROP)
       sagAt(tl2, 'sagFig', landFig, 1.1)
       tl2.to(p2, { mergeFig: 1, duration: MERGE, ease: 'expo.out' }, landFig)
-      tl2.call(shake, [1.1], landFig)
       tl2.call(() => ratchet.thud('fig'), null, landFig)
       tl2.call(() => lapApi.current?.live(), null, landFig + MERGE)
 
@@ -849,7 +807,6 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
         finalState()
         gsap.set([labelW, labelH, ...crosses], { opacity: 1 })
         render()
-        setSettled(true)
         startIntro()
         return
       }
@@ -866,7 +823,6 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
           render() // settled: real text in, bitmaps and trail out
           // Done with for good: drop their layers (the H bitmap, six trail canvases, the flip circle).
           for (const el of [glyph, invert, ...trail.map((c) => c.el)]) el.style.display = 'none'
-          setSettled(true)
         },
       })
 
@@ -901,7 +857,7 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
 
     // Measure only once the real font is in (sizes and bitmaps depend on it). Until `play`, sit at
     // the start: lines undrawn, nothing visible — the loader is still on top.
-    document.fonts.load('700 1em Manrope').then(() => {
+    document.fonts.load('700 1em "Cabinet Grotesk"').then(() => {
       if (cancelled) return
       if (play) start()
       else {
@@ -1371,23 +1327,6 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
         </span>
       </h1>
       <div ref={invertRef} className="hero__invert" aria-hidden="true" />
-      {/* Mounted once "Hello" has settled, so the strip's own entrance plays then. */}
-      {SHOW_STACK && settled && (
-        <div ref={stackRef} className="hero__stack">
-          <LogoLoop
-            logos={STACK}
-            speed={40}
-            logoHeight={30}
-            gap={56}
-            labels="hover"
-            hoverSpeed={0}
-            draggable={false}
-            fadeOut
-            fadeOutWidth={0.18}
-            ariaLabel="Tools I work with"
-          />
-        </div>
-      )}
       </div>
       {/* The figure that lands beside the name (a Hairline line drawing; it answers the pointer). */}
       <div ref={figRef} className="hero__figure">

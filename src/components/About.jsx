@@ -232,7 +232,7 @@ function Sheet({ className, items, values = {} }) {
 const SPEC_VALUES = {
   Type: (
     <>
-      <span className="about__spec-aa">Aa</span> Manrope
+      <span className="about__spec-aa">Aa</span> Cabinet Grotesk
     </>
   ),
   Palette: (
@@ -758,6 +758,14 @@ export default function About({ onHold, onSettle }) {
         },
       })
     }
+    // The nav's colours (Nav.css): dark once About's grid covers the page. Not while the Toolkit's
+    // light sheet has them (it set 'light' and gives them back when it goes).
+    const setSurface = (v) => {
+      const html = document.documentElement
+      if (html.dataset.surface === 'light') return
+      if (v) html.dataset.surface = v
+      else delete html.dataset.surface
+    }
     let switching = null
     const render = (q = lastQ) => {
       // While the hero's dive plays on its own, About hasn't been reached, whatever the scroll says.
@@ -791,7 +799,7 @@ export default function About({ onHold, onSettle }) {
       if (reduced) sw.tp = want
       root.style.visibility = tp > 0 ? 'visible' : 'hidden'
       if (tp <= 0) {
-        delete document.documentElement.dataset.surface
+        setSurface(null)
         return
       }
       if (!geo) measure()
@@ -854,8 +862,7 @@ export default function About({ onHold, onSettle }) {
       // scaling (125%, 150%) two cells' shared edge can still part by a pixel as the frame resizes,
       // and the seam must show dark, not the off-white plate.
       backRect.style.visibility = covered >= cells.length - 0.001 ? 'visible' : 'hidden'
-      if (covered / cells.length > 0.6) document.documentElement.dataset.surface = 'dark'
-      else delete document.documentElement.dataset.surface
+      setSurface(covered / cells.length > 0.6 ? 'dark' : null)
 
       // Hairlines on every edge, a few within the bands, and a cross on each corner of the frame.
       const chrome = ease(part(tp, TP.chrome))
