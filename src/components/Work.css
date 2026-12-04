@@ -1,0 +1,873 @@
+/* Work: on About's off-black, in its type. A tall section (its height set from Work.jsx) with the
+   view pinned inside it: the text on the left, the card stack (the larger part) on the right;
+   stacked (cards first) on narrow screens. */
+.work {
+  --ink: #f3f1ec;
+  --dim: rgb(243 241 236 / 0.55);
+  --line: rgb(243 241 236 / 0.1);
+
+  position: relative;
+  z-index: 2; /* over the stage: it waits there, see-through, while About turns into a card */
+  background: #0a0a0b;
+  color: var(--ink);
+  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+}
+
+.work__mark {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.work__pin {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100svh;
+  padding: clamp(28px, 6svh, 64px) clamp(20px, 5vw, 80px) clamp(28px, 6svh, 72px);
+  /* A card on its way out leaves the view rather than widening the page. */
+  overflow: clip;
+}
+
+/*
+ * Work's background. Drawn twice, identically: by Work itself, and by .work-backdrop in the stage,
+ * behind About while it turns into a card (lib/aboutOutro.js). Through that, Work is see-through
+ * (.is-outro) so the card sits behind Work's own cards; at the end the two swap, unseen.
+ */
+.work__pin,
+.work-backdrop {
+  /* The room: a deep navy light pooled behind the cards, a faint one from the top left. */
+  background:
+    radial-gradient(55% 60% at 70% 56%, rgb(20 38 125 / 0.3), transparent 72%),
+    radial-gradient(45% 40% at 14% 0%, rgb(243 241 236 / 0.045), transparent 70%),
+    #0a0a0b;
+}
+
+.work-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 4; /* over the hero, under About (5) */
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Over the grid, under the content: the edges darkened, and a fine grain so the dark isn't flat. */
+.work__pin::after,
+.work-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 85% 80% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.55));
+}
+
+/* The grid behind: faint hairlines, fading out towards the edges. */
+.work__pin::before,
+.work-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgb(243 241 236 / 0.07) 2px, transparent 2px),
+    linear-gradient(90deg, rgb(243 241 236 / 0.07) 2px, transparent 2px);
+  background-size: 72px 72px;
+  background-position: center;
+  mask-image: radial-gradient(ellipse 70% 65% at 50% 50%, #000 25%, transparent 80%);
+}
+
+.work__pin > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* While About turns into a card behind it: Work see-through (the stage's backdrop shows instead),
+   not taking the pointer, its parts brought in from lib/aboutOutro.js. */
+.work.is-outro,
+.work.is-outro .work__pin {
+  background: transparent;
+  pointer-events: none;
+}
+
+.work.is-outro .work__pin::before,
+.work.is-outro .work__pin::after,
+.work.is-outro .work__glow,
+.work.is-outro .work__pulse {
+  visibility: hidden;
+}
+
+.work.is-outro :is(.work__title, .work__copy, .work__deck) {
+  opacity: 0;
+}
+
+/* The grid lit: deep blue, its lines brighter and a small white dot at each crossing. Round the
+   pointer while it's over the section (.work__glow), and across the whole view, briefly, when the
+   project changes (.work__pulse, played from Work.jsx). Both sit on the grid, under the content. */
+.work__pin > .work__glow,
+.work__pin > .work__pulse {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background-image:
+    linear-gradient(rgb(38 70 235 / 0.75) 2px, transparent 2px),
+    linear-gradient(90deg, rgb(38 70 235 / 0.75) 2px, transparent 2px),
+    radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.3) 0.8px, transparent 1.4px),
+    radial-gradient(ellipse at center, rgb(16 32 140 / 0.42), rgb(16 32 140 / 0.16));
+  /* lines on the 72px grid; dots on a 12px one, so a field of them inside each cell */
+  background-size: 72px 72px, 72px 72px, 12px 12px, 100% 100%;
+  background-position: center;
+}
+
+.work__pin > .work__glow {
+  /* A wide, soft falloff with no edge to it: strongest at the pointer, thinning out gradually. */
+  mask-image: radial-gradient(
+    circle 480px at var(--gx, 50%) var(--gy, 50%),
+    rgb(0 0 0 / 0.85),
+    rgb(0 0 0 / 0.55) 22%,
+    rgb(0 0 0 / 0.28) 45%,
+    rgb(0 0 0 / 0.1) 68%,
+    transparent
+  );
+  transition: opacity 0.6s ease;
+}
+
+.work__pin.is-lit > .work__glow {
+  opacity: 0.85;
+}
+
+.work__pin > .work__pulse {
+  mask-image: radial-gradient(ellipse 70% 65% at 50% 50%, #000 20%, transparent 80%);
+}
+
+/* The heading, as About's: centred, white. */
+.work__title {
+  margin: 0 0 clamp(16px, 4svh, 48px);
+  font-size: clamp(20px, 2vw, 30px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-align: center;
+  color: #fff;
+}
+
+/* The heading's effects, one per project (projects.js `fx`), as About's heading plays per line.
+   Each plays once as its project comes to the front; what it leaves (a halo, the corners, the
+   underline, the warm glow) stays while the project does. */
+.work__head {
+  position: relative;
+  display: inline-block;
+}
+
+.work__word {
+  display: inline-block;
+  perspective: 300px;
+}
+
+.work__ch {
+  display: inline-block;
+}
+
+.work__fx > * {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* zoom (Ignition): a cartoon take-off. Squashes down to gather itself, then shoots out big and
+   leaning, speed lines streaking behind, and lands back with a wobble. */
+.work__title.is-zoom .work__word {
+  animation: work-zoom 1s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+@keyframes work-zoom {
+  0% {
+    transform: none;
+  }
+
+  28% {
+    transform: scale(0.7, 0.86) translateX(6%);
+  }
+
+  34% {
+    transform: scale(0.66, 0.9) translateX(8%);
+  }
+
+  52% {
+    transform: scale(1.5, 1.2) translateX(-4%) skewX(-14deg);
+    filter: blur(1.5px);
+  }
+
+  72% {
+    transform: scale(0.94) skewX(3deg);
+    filter: none;
+  }
+
+  86% {
+    transform: scale(1.03);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+.work__fx-line {
+  right: 105%;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: right;
+}
+
+.work__fx-line:nth-child(1) {
+  top: 30%;
+  width: 1.4em;
+}
+
+.work__fx-line:nth-child(2) {
+  top: 52%;
+  width: 2.2em;
+  --d: 40ms;
+}
+
+.work__fx-line:nth-child(3) {
+  top: 74%;
+  width: 1em;
+  --d: 80ms;
+}
+
+.work__title.is-zoom .work__fx-line {
+  animation: work-streak 0.5s ease-out calc(0.46s + var(--d, 0ms)) both;
+}
+
+@keyframes work-streak {
+  0% {
+    opacity: 0;
+    transform: translateX(1.2em) scaleX(0.2);
+  }
+
+  30% {
+    opacity: 0.8;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(-0.8em) scaleX(1);
+  }
+}
+
+/* draw (DrawBee): written on left to right, a pen leading the line, then underlined by hand. */
+.work__title.is-draw .work__word {
+  animation: work-write 0.9s cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+
+@keyframes work-write {
+  from {
+    clip-path: inset(-20% 100% -20% 0);
+  }
+
+  to {
+    clip-path: inset(-20% 0 -20% 0);
+  }
+}
+
+.work__fx-pen {
+  top: 8%;
+  left: 0;
+  width: 3px;
+  height: 0.95em;
+  border-radius: 2px;
+  background: #f5c84c;
+  rotate: 18deg;
+}
+
+.work__title.is-draw .work__fx-pen {
+  animation: work-pen 0.9s cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+
+@keyframes work-pen {
+  0% {
+    left: 0;
+    opacity: 1;
+  }
+
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+.work__fx-under {
+  top: 100%;
+  left: -4%;
+  width: 108%;
+  height: 0.3em;
+  overflow: visible;
+}
+
+.work__fx-under path {
+  fill: none;
+  stroke: #f5c84c;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.work__title.is-draw .work__fx-under {
+  opacity: 1;
+}
+
+.work__title.is-draw .work__fx-under path {
+  animation: work-under 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.85s forwards;
+}
+
+@keyframes work-under {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* halo (Divinity): a halo comes down and settles over the word, which takes a faint glow. */
+.work__fx-halo {
+  bottom: 92%;
+  left: 15%;
+  width: 70%;
+  overflow: visible;
+}
+
+.work__fx-halo ellipse {
+  fill: none;
+  stroke: #f1dc9c;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 4px rgb(241 220 156 / 0.8));
+}
+
+.work__title.is-halo .work__fx-halo {
+  animation: work-halo 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes work-halo {
+  from {
+    opacity: 0;
+    transform: translateY(-0.6em) scale(0.7);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.work__title.is-halo .work__word {
+  animation: work-bless 1.4s ease-out 0.4s both;
+}
+
+@keyframes work-bless {
+  from {
+    text-shadow: none;
+  }
+
+  to {
+    text-shadow: 0 0 14px rgb(241 220 156 / 0.45);
+  }
+}
+
+/* twist (DNA Align): the letters turn over one after another, a strand twisting through. */
+.work__title.is-twist .work__ch {
+  animation: work-twist 0.9s cubic-bezier(0.65, 0, 0.35, 1) calc(var(--i) * 90ms) both;
+}
+
+@keyframes work-twist {
+  0% {
+    transform: none;
+  }
+
+  50% {
+    transform: translateY(calc(sin(var(--i) * 1.6rad) * 0.18em)) rotateY(180deg) rotateZ(8deg);
+  }
+
+  100% {
+    transform: rotateY(360deg);
+  }
+}
+
+/* track (TD-Replica): the word gets tracked, as the hand is: a viewfinder's corners (top right,
+   bottom left) snap round it. */
+.work__fx-corners {
+  inset: -0.22em -0.36em;
+  width: calc(100% + 0.72em);
+  height: calc(100% + 0.44em);
+  overflow: visible;
+}
+
+.work__fx-corners path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.work__title.is-track .work__fx-corners {
+  animation: work-lock 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes work-lock {
+  0% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+
+  60% {
+    opacity: 1;
+    transform: scale(0.96);
+  }
+
+  100% {
+    opacity: 0.9;
+    transform: none;
+  }
+}
+
+/* urdu (Zuban): the word turns into its Urdu, کام ("work", and Zuban's keyword for a function),
+   holds, and turns back. */
+.work__fx-urdu {
+  top: 50%;
+  left: 50%;
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
+  font-size: 1.15em;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  translate: -50% -50%;
+}
+
+.work__title.is-urdu .work__word {
+  animation: work-to-urdu 2.2s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.work__title.is-urdu .work__fx-urdu {
+  animation: work-urdu 2.2s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+@keyframes work-to-urdu {
+  0%,
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+
+  18%,
+  78% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: scale(0.9);
+  }
+}
+
+@keyframes work-urdu {
+  0%,
+  100% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: scale(1.1);
+  }
+
+  22%,
+  74% {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+/* glow (Incandescent): the word comes on like a filament, flickering, then holding a warm glow. */
+.work__title.is-glow .work__word {
+  animation: work-filament 1.5s linear both;
+}
+
+@keyframes work-filament {
+  0% {
+    color: #4a3a26;
+    text-shadow: none;
+  }
+
+  8%,
+  20%,
+  34% {
+    color: #ffe2b4;
+    text-shadow: 0 0 16px rgb(255 176 84 / 0.8);
+  }
+
+  12%,
+  26% {
+    color: #6b5232;
+    text-shadow: none;
+  }
+
+  60%,
+  100% {
+    color: #ffeccc;
+    text-shadow: 0 0 12px rgb(255 176 84 / 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work__title .work__word,
+  .work__title .work__ch,
+  .work__title .work__fx > * {
+    animation: none !important;
+  }
+}
+
+.work__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 0.62fr) minmax(0, 1.38fr);
+  align-items: center;
+  gap: clamp(24px, 3vw, 56px);
+}
+
+.work__copy {
+  max-width: 420px;
+}
+
+.work__copy > * {
+  margin: 0;
+  animation: work-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i) * 50ms);
+}
+
+@keyframes work-rise {
+  from {
+    opacity: 0;
+    translate: 0 0.6em;
+    filter: blur(4px);
+  }
+}
+
+.work__name {
+  font-size: clamp(38px, 4.6vw, 68px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.work__tag {
+  margin-top: 14px !important;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.work__lines {
+  margin-top: 26px !important;
+}
+
+.work__lines p {
+  margin: 0;
+  font-size: clamp(16px, 1.2vw, 18px);
+  line-height: 1.55;
+  color: rgb(243 241 236 / 0.94);
+}
+
+.work__lines p + p {
+  margin-top: 0.55em;
+}
+
+/* The link: a pill with its arrow in a disc; on hover the disc fills and the arrow slips through. */
+.work__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 34px !important;
+  padding: 6px 6px 6px 20px;
+  border: 1px solid rgb(243 241 236 / 0.22);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  transition:
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.work__link-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #0a0a0b;
+}
+
+.work__link-icon svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.work__link.is-none {
+  border-color: rgb(243 241 236 / 0.12);
+  color: var(--dim);
+}
+
+.work__link.is-none .work__link-icon {
+  background: rgb(243 241 236 / 0.12);
+  color: var(--ink);
+}
+
+a.work__link:active {
+  scale: 0.97;
+}
+
+.work__link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a.work__link:hover {
+    border-color: rgb(243 241 236 / 0.5);
+    background: rgb(243 241 236 / 0.04);
+  }
+
+  a.work__link:hover .work__link-icon svg {
+    animation: work-arrow 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* The arrow leaves top-right and comes back in from bottom-left. */
+@keyframes work-arrow {
+  45% {
+    translate: 140% -140%;
+  }
+
+  46% {
+    translate: -140% 140%;
+  }
+
+  100% {
+    translate: 0 0;
+  }
+}
+
+.work__deck {
+  height: min(76svh, 700px);
+  min-width: 0;
+}
+
+/* The front card's picture takes the pointer's place: a black box saying "Visit?". */
+@media (hover: hover) and (pointer: fine) {
+  .work__deck [data-front] .work__card-media {
+    cursor: none;
+  }
+}
+
+.work__cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.work__cursor span {
+  display: block;
+  padding: 10px 30px;
+  border: 1px solid rgb(243 241 236 / 0.16);
+  border-radius: 0;
+  background: #0a0a0b;
+  color: #f3f1ec;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  translate: -50% -50%;
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity 0.15s ease,
+    scale 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.work__cursor.is-on span {
+  opacity: 1;
+  scale: 1;
+}
+
+/* A card: the project's name, then its picture. */
+.work__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 6px;
+}
+
+.work__card-name {
+  flex: none;
+  margin: 0;
+  padding: 6px 8px 2px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.work__card-media {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(243 241 236 / 0.05);
+  box-shadow: inset 0 0 0 1px rgb(243 241 236 / 0.08);
+}
+
+.work__card-media > img,
+.work__card-media > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* A screenshot fits in whole; the space it leaves is its own colours, blurred and dimmed. */
+.work__card-media > .work__card-shot {
+  object-fit: contain;
+  object-position: center;
+}
+
+.work__card-media > .work__card-fill {
+  inset: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  object-position: center;
+  filter: blur(18px) brightness(0.45) saturate(1.2);
+}
+
+/* Drawings for projects with no screenshot (ProjectArt.jsx): bold, thick lines. */
+.art__bg {
+  fill: #0e0e10;
+}
+
+.art__ring {
+  fill: none;
+  stroke: #c4324f;
+  stroke-width: 6;
+}
+
+.art__frame {
+  fill: none;
+  stroke: rgb(243 241 236 / 0.85);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.art__rec {
+  fill: #c4324f;
+}
+
+.art__bracket {
+  fill: none;
+  stroke: #f3f1ec;
+  stroke-width: 14;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.art__urdu {
+  fill: #f3f1ec;
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
+  font-size: 132px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.art__code {
+  fill: rgb(243 241 236 / 0.35);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 22px;
+  letter-spacing: 0.02em;
+  text-anchor: middle;
+}
+
+.art__bones {
+  fill: none;
+  stroke: #f3f1ec;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.art__joint {
+  fill: #0e0e10;
+  stroke: #f3f1ec;
+  stroke-width: 6;
+}
+
+.art__joint.is-tip {
+  fill: #c4324f;
+}
+
+@media (max-width: 820px) {
+  .work__body {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .work__deck {
+    order: -1;
+    height: 44svh;
+  }
+
+  .work__cursor {
+    display: none;
+  }
+
+  .work__copy {
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work__copy > *,
+  a.work__link:hover .work__link-icon svg {
+    animation: none;
+  }
+}

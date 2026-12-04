@@ -31,7 +31,57 @@ body {
 .stage__pin {
   position: sticky;
   top: 0;
+  z-index: 1; /* under Work, which waits over it, see-through (lib/aboutOutro.js) */
   height: 100svh;
+  /* It's the screen: nothing past its edges may widen the page (the outro's card starts a tile's
+     width wider than the view). clip, not hidden: no scroll box, so sticky still works. */
+  overflow: clip;
+}
+
+/*
+ * The card About turns out to be (lib/aboutOutro.js): Work's card, as CardSwap draws it (its tile,
+ * rim, corners and shadow; the name bar as Work.css .work__card-name), round the shrinking view.
+ * Placed and sized from JS; the dim goes over the whole card as it slips to the back.
+ */
+.outro-card,
+.outro-card__dim {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  border-radius: 8px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.outro-card {
+  z-index: 5; /* with About (5), just before it: under it */
+  background: #121214;
+  box-shadow:
+    inset 0 0 0 1px rgb(243 241 236 / 0.1),
+    inset 0 1px 0 rgb(243 241 236 / 0.05),
+    0 30px 60px -24px rgb(0 0 0 / 0.85),
+    0 10px 24px -12px rgb(0 0 0 / 0.6);
+  contain: layout style; /* (not paint: that would clip its shadow) */
+}
+
+.outro-card__name {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  color: #f3f1ec;
+  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+.outro-card__dim {
+  z-index: 6;
+  background: #0a0a0b;
+  opacity: 0;
+  contain: strict;
 }
 
 /* A place in the stage's scroll, for the nav's anchors. */

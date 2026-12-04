@@ -201,7 +201,7 @@ export function createLaptop(svg) {
   const lid = solid(lidG)
   lid.sil.classList.add('hi')
   const scr = mk('g', {}, lidG)
-  const disp = mk('path', { class: 'nf' }, scr)
+  const disp = mk('path', { class: 'nf disp' }, scr) // the display (styled by the page: it can glow)
   const cam = mk('circle', { class: 'dot off' }, scr)
   let faced = null
 

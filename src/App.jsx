@@ -7,7 +7,9 @@ import Loader from './components/Loader.jsx'
 import Hero from './components/Hero.jsx'
 import Nav from './components/Nav.jsx'
 import About from './components/About.jsx'
-import { HERO_RUN, ABOUT_RUN } from './lib/stage.js'
+import Work from './components/Work.jsx'
+import { HERO_RUN, ABOUT_RUN, OUTRO_RUN } from './lib/stage.js'
+import { createAboutOutro } from './lib/aboutOutro.js'
 
 const SEEN_KEY = 'loader-seen'
 
@@ -95,6 +97,25 @@ export default function App() {
     lenis.scrollTo(y, { duration: Math.min(0.9, 0.45 + far * 0.6), easing: (t) => 1 - (1 - t) ** 3 })
   }, [])
 
+  // About → Work: About turns out to be a card, and slips behind Work's (lib/aboutOutro.js).
+  const stageRef = useRef(null)
+  const stagePinRef = useRef(null)
+  const backdropRef = useRef(null)
+  const outroCardRef = useRef(null)
+  const outroDimRef = useRef(null)
+  useEffect(() => {
+    const pin = stagePinRef.current
+    return createAboutOutro({
+      stage: stageRef.current,
+      pin,
+      about: pin.querySelector('.about'),
+      backdrop: backdropRef.current,
+      card: outroCardRef.current,
+      dim: outroDimRef.current,
+      work: document.querySelector('.work'),
+    })
+  }, [])
+
   const handleDone = useCallback(() => {
     markSeen()
     setLoading(false)
@@ -111,10 +132,16 @@ export default function App() {
             starts its intro the moment the loader has gone. */}
         {/* The stage: pinned while the page scrolls through it. The laptop carries the view into
             its screen, and About takes over there (#about, at its first line). */}
-        <div className="stage" style={{ height: `${(1 + HERO_RUN + ABOUT_RUN) * 100}svh` }}>
-          <div className="stage__pin">
+        <div ref={stageRef} className="stage" style={{ height: `${(1 + HERO_RUN + ABOUT_RUN + OUTRO_RUN) * 100}svh` }}>
+          <div ref={stagePinRef} className="stage__pin">
             <Hero key={`hero-${run}`} play={!loading} onIntroDone={handleIntroDone} onHold={holdScroll} />
+            {/* For the way out to Work: Work's background, and the card About turns out to be. */}
+            <div ref={backdropRef} className="work-backdrop" aria-hidden="true" />
+            <div ref={outroCardRef} className="outro-card" aria-hidden="true">
+              <span className="outro-card__name">About</span>
+            </div>
             <About onHold={holdScroll} onSettle={settleScroll} />
+            <div ref={outroDimRef} className="outro-card__dim" aria-hidden="true" />
           </div>
           <span
             id="about"
@@ -123,6 +150,7 @@ export default function App() {
             aria-hidden="true"
           />
         </div>
+        <Work />
       </main>
 
       {import.meta.env.DEV && !loading && (

@@ -1,10 +1,10 @@
 /*
- * Navigation. Colours are the landing's light state (off-white page, near-black ink); the global
- * --bg is the dark loader colour, so they're set here.
+ * Navigation. It comes in once the introduction is over, by when the page is dark (the hero turns
+ * dark as the laptop lands; About and Work are dark): off-white ink on off-black.
  */
 .nav {
-  --nav-ink: #0a0a0b;
-  --nav-bg: #f3f1ec;
+  --nav-ink: #d1cfc7; /* the hero's soft dark (Hero.css .is-dark) */
+  --nav-bg: #18181a;
 
   position: fixed;
   inset: 0 0 auto 0;

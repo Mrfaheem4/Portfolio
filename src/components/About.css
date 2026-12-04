@@ -1,9 +1,9 @@
 /*
- * About: off-white to an off-black grid, the text in its middle cell. Placed and sized from JS
+ * About: off-white and grey tiles settling into an off-black grid, the text in its middle cell. Placed and sized from JS
  * (About.jsx); this holds the look.
  */
 .about {
-  --paper: #f3f1ec;
+  --paper: #0a0a0b; /* the hero's dark, under the laptop's screen */
   --ink: #f3f1ec;
   --base: #0a0a0b;
   --band: #121214;
@@ -27,7 +27,7 @@
   white-space: nowrap;
 }
 
-/* Over the laptop's screen: the page goes plain before the first tile opens. */
+/* Over the laptop's screen: the page goes plain (dark) before the first tile opens. */
 .about__plate {
   position: absolute;
   inset: 0;
@@ -73,30 +73,180 @@
   stroke: rgb(243 241 236 / 0.55);
 }
 
-/* The heading over the frame: centred in the cell above the bands (placed from JS), one per line,
-   each masked so it rises in and out with its line. */
+/* The heading over the frame: "About", centred in the cell above the bands (placed from JS). It
+   plays along with each line (About.jsx: is-love, is-blink, is-ask; the lean and the plant from JS). */
 .about__label {
   position: absolute;
   top: 0;
   left: 50%;
-  display: grid;
-  overflow: hidden;
   margin: 0;
-  padding: 0.08em 0.1em;
   font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
   font-size: clamp(20px, 2vw, 30px);
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.2;
   white-space: nowrap;
-  text-align: center;
   color: #fff;
   opacity: 0;
 }
 
-.about__label-i {
-  grid-area: 1 / 1;
-  transform: translateY(130%);
+.about__head-word {
+  display: inline-block;
+  transform-origin: 50% 60%;
+  transition:
+    opacity 0.35s ease,
+    filter 0.35s ease,
+    scale 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* The question: the word folds away into a "?", holds, and comes back. */
+.about__head-ask {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  opacity: 0;
+  scale: 0.4;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.about__label.is-ask .about__head-word {
+  animation: about-head-fold 2.4s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.about__label.is-ask .about__head-ask {
+  animation: about-head-ask 2.4s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+@keyframes about-head-fold {
+  0%,
+  100% {
+    opacity: 1;
+    scale: 1;
+    filter: blur(0);
+  }
+
+  22%,
+  72% {
+    opacity: 0;
+    scale: 0.35 0.6;
+    filter: blur(6px);
+  }
+}
+
+@keyframes about-head-ask {
+  0%,
+  12%,
+  88%,
+  100% {
+    opacity: 0;
+    scale: 0.4;
+    rotate: -20deg;
+    filter: blur(6px);
+  }
+
+  30%,
+  66% {
+    opacity: 1;
+    scale: 1.25;
+    rotate: 0deg;
+    filter: blur(0);
+  }
+
+  40% {
+    rotate: 10deg;
+  }
+
+  52% {
+    rotate: -5deg;
+  }
+}
+
+/* The eye: it blinks, twice, every few seconds. */
+.about__label.is-blink .about__head-word {
+  animation: about-head-blink 3.2s ease-in-out -2.6s infinite;
+}
+
+@keyframes about-head-blink {
+  0%,
+  82%,
+  89%,
+  100% {
+    scale: 1 1;
+  }
+
+  85%,
+  93% {
+    scale: 1.04 0.08;
+  }
+
+  96% {
+    scale: 1 1;
+  }
+}
+
+/* "gorgeous pages": a small heart on its top-right corner, popped on, beating. */
+.about__love {
+  position: absolute;
+  top: -0.3em;
+  right: -0.62em;
+  width: 0.55em;
+  height: auto;
+  overflow: visible;
+  fill: #c4324f;
+  opacity: 0;
+  scale: 0;
+  rotate: 14deg;
+  transition:
+    opacity 0.2s ease,
+    scale 0.25s ease;
+}
+
+.about__label.is-love .about__love {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 0.15s ease,
+    scale 0.55s cubic-bezier(0.34, 1.8, 0.64, 1);
+  animation: about-love-beat 1.3s ease-in-out 0.6s infinite;
+}
+
+@keyframes about-love-beat {
+  0%,
+  40%,
+  100% {
+    scale: 1;
+  }
+
+  12% {
+    scale: 1.18;
+  }
+
+  26% {
+    scale: 1.08;
+  }
+}
+
+/* The answer: a little of the vine on its top-left corner (grown with the frame's). */
+.about__head-plant {
+  position: absolute;
+  top: -0.2em;
+  left: -0.45em;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about__label.is-blink .about__head-word,
+  .about__label.is-ask .about__head-word,
+  .about__label.is-ask .about__head-ask,
+  .about__label.is-love .about__love {
+    animation: none;
+  }
 }
 
 /* The frame: the middle cell. It clips its text, so a line is cut as the frame narrows. */

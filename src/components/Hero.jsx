@@ -49,6 +49,10 @@ const RUNS = 10
 
 // Colour flip as "ello" is about to enter: the inversion spreads from the centre over this long.
 const INVERT = 700
+// When the laptop lands, the colours flip back (light → dark), spreading out from the laptop: the
+// same difference circle, so the laptop's lines come out light on the dark.
+const DARKEN = 900
+const DARKEN_AT = 0.04 // s after the laptop lands
 const INVERT_EASE = 'power2.inOut'
 const INVERT_BASE = 512 // px: the circle's drawn size; scaled up on the GPU to cover the screen
 
@@ -139,6 +143,12 @@ const DIVE = {
 // the view), then About's switch plays, and the scroll is let go at About's start.
 const LID_OPEN = DIVE.lift[1]
 const DIVE_AUTO = SWOOSH_PEAK + 0.2 // s, for the part of the dive left after LID_OPEN
+// As the lid opens, the screen says where we're going: "About", on its face (in its perspective),
+// coming up as the lid rises and gone as the screen fills the view.
+const SCREEN_WORD = 'About'
+const SCREEN_WORD_SIZE = 0.15 // × the screen's width
+const SCREEN_WORD_IN = [0.25, 0.75] // of the lid's rise
+const SCREEN_WORD_OUT = [0.5, 0.92] // of the way into the screen
 // The spec sheets above and below the name: short engineering tags, in groups (blank line between).
 const META_TOP = [['01', 'SOFTWARE_ENGINEER', 'FULL_STACK', 'TYPE_SAFE'], ['CLEAN_ARCHITECTURE']]
 const META_BOTTOM = [['SCALABLE_SYSTEMS', 'INTERFACE_ENGINEERING', 'PERFORMANCE_FIRST'], ['BUILD', 'TEST', 'DEPLOY', '02']]
@@ -199,6 +209,7 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
   const stackRef = useRef(null)
   const figRef = useRef(null)
   const shadowRef = useRef(null)
+  const darkenRef = useRef(null)
   const metaTopRef = useRef(null)
   const metaBottomRef = useRef(null)
   const lapSvgRef = useRef(null) // the laptop on the landing
@@ -223,6 +234,9 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
     const wordEls = { im: imRef.current, fa: faRef.current }
     const figEl = figRef.current
     const shadowEl = shadowRef.current
+    const darken = darkenRef.current
+    let darkAim = null // where the darkening spreads from (the laptop's middle) and its full scale
+    let figHome = null // the laptop's landed place on screen (its frame's top-left, and scale)
     // Once the landing is complete: the spec sheets and the nav come in.
     const introDone = () => {
       metaTopRef.current?.classList.add('is-on')
@@ -235,7 +249,7 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
 
     // The introduction's values: the pull-back, each word's fall / landing sag / merge, and the final
     // layout. Sags go 0 → 1 → a little negative → 0.
-    const p2 = { on: false, room: 0, final: 0, dropIm: 0, sagIm: 0, mergeIm: 0, mergeFa: 0, place: 0, dropFig: 0, sagFig: 0, mergeFig: 0, dropFa: 0, sagFa: 0 }
+    const p2 = { on: false, room: 0, final: 0, dropIm: 0, sagIm: 0, mergeIm: 0, mergeFa: 0, place: 0, dropFig: 0, sagFig: 0, mergeFig: 0, dropFa: 0, sagFa: 0, dark: 0 }
     let world = null // the introduction's layout (see measureWorld)
 
     // Lines that only exist while needed (display: none otherwise — no layer).
@@ -494,6 +508,14 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       put(invert, 'transform', `scale(${state.invert * cover})`)
       if (root.classList.contains('is-light') !== state.invert >= 1) root.classList.toggle('is-light')
 
+      // The flip back to dark as the laptop lands: likewise, the real colours swap in once covered.
+      if (darkAim) put(darken, 'transform', `translate(${darkAim.x}px, ${darkAim.y}px) scale(${p2.dark * darkAim.k})`)
+      if (root.classList.contains('is-dark') !== p2.dark >= 1) {
+        root.classList.toggle('is-dark')
+        if (p2.dark >= 1) requestAnimationFrame(() => root.classList.toggle('is-white', root.classList.contains('is-dark')))
+        else root.classList.remove('is-white')
+      }
+
       // "ello": uncovered left to right by a sliding window — the box slides left by the hidden
       // amount while the text inside slides right by the same, so the text stays put and the
       // window's right edge (exactly where the rig's right line is) sweeps across like a cursor.
@@ -654,6 +676,10 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       // Its shadow gathers on the floor only in the last moments of the fall.
       put(shadowEl, 'opacity', String(Math.round(figDrop ** 8 * 100) / 100))
       put(figEl, 'transform', `translate(${sx(F.frameX)}px, ${sy(F.frameY + figFallen) + figSag}px) scale(${c.k})`)
+      figHome = { x: sx(F.frameX), y: sy(F.frameY), k: c.k }
+      // The darkening is aimed at the laptop as it starts (and again if scrubbed back before it).
+      if (p2.dark <= 0) darkAim = null
+      else if (!darkAim) aimDark()
       drawLocalRig(
         'fig',
         { l: sx(F.l), r: sx(F.r), t: sy(F.t + figFallen) + figSag, b: sy(F.b + figFallen) + figSag },
@@ -701,10 +727,21 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       }
     }
 
+    // The darkening's centre: the laptop as it lands; its scale, enough to reach every corner.
+    const aimDark = () => {
+      if (!figHome) return
+      const rw = root.clientWidth
+      const rh = root.clientHeight
+      const x = figHome.x + (figEl.offsetWidth * figHome.k) / 2
+      const y = figHome.y + figEl.offsetHeight * figHome.k * 0.6
+      const far = Math.hypot(Math.max(x, rw - x), Math.max(y, rh - y))
+      darkAim = { x, y, k: ((far + 8) * 2) / INVERT_BASE }
+    }
+
     const startIntro = () => {
       if (reduced) {
         Object.assign(p2, {
-          on: true, room: 1, final: 1, dropIm: 1, mergeIm: 1, mergeFa: 1, place: 1, dropFig: 1, mergeFig: 1, dropFa: 1,
+          on: true, room: 1, final: 1, dropIm: 1, mergeIm: 1, mergeFa: 1, place: 1, dropFig: 1, mergeFig: 1, dropFa: 1, dark: 1,
         })
         render()
         introDone()
@@ -755,6 +792,9 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       tl2.call(shake, [1.1], landFig)
       tl2.call(() => ratchet.thud('fig'), null, landFig)
       tl2.call(() => lapApi.current?.live(), null, landFig + MERGE)
+
+      // As it lands, the page goes dark again, spreading out from the laptop.
+      tl2.to(p2, { dark: 1, duration: DARKEN / 1000, ease: INVERT_EASE }, landFig + DARKEN_AT)
       if (import.meta.env.DEV) window.__introTimeline = tl2
     }
 
@@ -891,6 +931,17 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const still = createLaptop(lapSvg)
     const moving = createLaptop(diveSvg)
+    // The word on the dive's screen (see SCREEN_WORD): laid out in the screen's own units, mapped onto
+    // its face each frame.
+    const NS = 'http://www.w3.org/2000/svg'
+    const screenWord = document.createElementNS(NS, 'g')
+    const screenText = document.createElementNS(NS, 'text')
+    screenWord.setAttribute('class', 'hero__screen-word')
+    screenText.setAttribute('x', String(W / 2))
+    screenText.setAttribute('y', String(-(SCREEN.v0 + SCREEN.v1) / 2))
+    screenText.setAttribute('font-size', String((SCREEN.u1 - SCREEN.u0) * SCREEN_WORD_SIZE))
+    screenText.textContent = SCREEN_WORD
+    screenWord.append(screenText)
     const clamp01 = (v) => Math.min(1, Math.max(0, v))
     const part = (p, [a, b]) => clamp01((p - a) / (b - a))
     const ease = (v) => (v < 0.5 ? 4 * v * v * v : 1 - (-2 * v + 2) ** 3 / 2) // cubic in-out
@@ -1046,6 +1097,21 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
         S = S2
       }
       moving.draw({ lid, az, k, S, ox, oy })
+      // The screen's word: the screen's (u, -v) onto its face as it stands (the camera is a parallel
+      // projection, so the map is affine), drawn over the figure.
+      const shown = ease(part(lift, SCREEN_WORD_IN)) * (1 - ease(part(into, SCREEN_WORD_OUT)))
+      if (shown > 0.001) {
+        const P = projector({ az, k, S, ox, oy })
+        const o = P(...onScreen(lid, 0, 0))
+        const eu = P(...onScreen(lid, 1, 0))
+        const ev = P(...onScreen(lid, 0, 1))
+        const m = [eu[0] - o[0], eu[1] - o[1], o[0] - ev[0], o[1] - ev[1], o[0], o[1]]
+        screenWord.setAttribute('transform', `matrix(${m.map((n) => Math.round(n * 1000) / 1000).join(' ')})`)
+        screenWord.style.opacity = String(Math.round(shown * 1000) / 1000)
+        if (screenWord.parentNode !== diveSvg || diveSvg.lastChild !== screenWord) diveSvg.append(screenWord)
+      } else if (screenWord.parentNode) {
+        screenWord.remove()
+      }
       // The bank: the drawing turned about its middle (gone by the time the lid opens).
       const mid = projector({ az, k, S, ox, oy })(W / 2, D / 2, 0)
       diveSvg.style.transformOrigin = `${Math.round(mid[0])}px ${Math.round(mid[1])}px`
@@ -1334,6 +1400,8 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
           aria-label="A laptop, its lid following the pointer"
         />
       </div>
+      {/* The flip back to dark as the laptop lands (over the laptop too: its lines come out light). */}
+      <div ref={darkenRef} className="hero__darken" aria-hidden="true" />
       {/* The laptop through the dive, drawn in screen pixels. */}
       <svg ref={diveRef} className="laptop-svg hero__dive" aria-hidden="true" />
     </section>

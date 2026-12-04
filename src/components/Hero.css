@@ -55,6 +55,42 @@
 }
 
 /*
+ * And back: as the laptop lands, a second difference circle spreads out from it, turning the page
+ * dark again and the ink light. Softer than the opening's: #dbd9d2 takes the off-white page to a
+ * charcoal #18181a and the near-black ink to a soft off-white #d1cfc7 (less contrast than black
+ * and white). Once it has covered the
+ * screen, .is-dark swaps the real colours in and the circle hides. The hero then stays dark: the
+ * page from here on (About, Work) is dark too.
+ */
+.hero__darken {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 512px;
+  height: 512px;
+  margin: -256px 0 0 -256px;
+  border-radius: 50%;
+  background: #dbd9d2;
+  mix-blend-mode: difference;
+  transform: scale(0);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.hero.is-dark .hero__darken {
+  visibility: hidden;
+}
+
+.hero.is-light.is-dark {
+  --bg: #18181a;
+  --ink: #d1cfc7;
+  --rig: rgb(209 207 199 / 0.7);
+  --rig-line: rgb(209 207 199 / 0.18);
+  --rig-cross: rgb(209 207 199 / 0.55);
+}
+
+/*
  * The moving H and its gold trail are bitmaps (canvases drawn once, see Hero.jsx), moved, scaled
  * and faded on the GPU. Each trail copy holds two pre-blurred canvases — gold and its
  * under-the-flip colour — and shows one or the other. Stacking for the trail is set from JS.
@@ -407,6 +443,17 @@
   stroke-linecap: round;
 }
 
+/* The word on the laptop's screen as the lid opens (Hero.jsx: SCREEN_WORD). */
+.laptop-svg .hero__screen-word text {
+  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--ink);
+  stroke: none;
+}
+
 .laptop-svg .nf {
   fill: none;
 }
@@ -435,6 +482,49 @@
 /* The landing: everything but the laptop, faded back together as the dive starts. */
 .hero__scene {
   position: static;
+}
+
+/* On the dark: a white laptop. It comes out of the flip as the exact inverse of its light self
+   (.is-dark: what the circle showed, so the swap is invisible), then (.is-white, a frame later) its
+   body fills in off-white, its lines going to soft greys on it. */
+.hero.is-dark :is(.hero__figure, .hero__dive) {
+  --hairline-edge: #afada4;
+  --hairline-mid: #6c6b67;
+  --hairline-lo: #272726;
+}
+
+.hero.is-dark.is-white :is(.hero__figure, .hero__dive) {
+  --hairline-plate: #f3f1ec;
+  --hairline-hi: #d6d3cc;
+  --hairline-edge: #d6d3cc;
+  --hairline-mid: #8f8c86;
+  --hairline-lo: #bab7b0;
+}
+
+.hero.is-dark .laptop-svg :is(path, circle) {
+  transition:
+    stroke 0.7s ease,
+    fill 0.9s ease;
+}
+
+/* …and its screen comes on: lit a cool white, its light spilling out past the laptop. */
+.hero.is-dark.is-white .laptop-svg .disp {
+  fill: #e4ebff;
+  stroke: #c3cdf0;
+  filter: drop-shadow(0 0 12px rgb(170 192 255 / 0.85));
+}
+
+/* As the lid opens for About, the screen is black (as it always was): "About" shows on it in white,
+   and it fills the view as About's dark. No blur (a full-screen drop-shadow is heavy). */
+.hero.is-dark.is-white .hero__dive .disp {
+  fill: #0a0a0b;
+  stroke: var(--hairline-mid);
+  filter: none;
+}
+
+/* On the dark, the shadow is what the flip makes of it: a soft pool of light under the laptop. */
+.hero.is-dark .hero__figure-shadow {
+  background: radial-gradient(closest-side, rgb(219 217 210 / 0.12), rgb(219 217 210 / 0.06) 70%, transparent);
 }
 
 /* The laptop through the dive: the whole screen, drawn in its pixels. */

@@ -7,8 +7,9 @@ import { createRatchet, RATCHET_MIN_GAP } from '../lib/ratchetSound.js'
 import './About.css'
 
 /*
- * About: it takes over from the laptop's screen. On the off-white page a single dark tile opens at
- * the centre, tiles burst out from it until the screen is an off-black grid, and the middle cell
+ * About: it takes over from the laptop's screen. On the dark page a single tile opens at the centre,
+ * tiles burst out from it in off-white and greys, each settling into the grid's colour
+ * as it lands, until the screen is an off-black grid, and the middle cell
  * (the frame) carries the text, one line at a time. The frame, and every grid line with it, refits
  * to each line. All of it is driven by the scroll (q, 0 → 1, through About's share of the stage);
  * the eyes' look around and the vine's growth round the last line's frame run on their own clocks.
@@ -62,8 +63,11 @@ const SIGN_OUT = 0.5 // s
 const SIGN_WRITE = [0.18, 0.78] // of SIGN_IN: the signature written
 const SIGN_NOD = [0.72, 1] // the "see the work" nod
 
-// The heading over the frame, one for each line: it changes with the line.
-const HEADINGS = ['About me', 'What I love', 'What I make', 'The aim', 'A question', 'My answer']
+// The heading over the frame: "About", always; it plays along with each line. With "dynamic" it
+// leans and thickens with the scroll's speed (as the word does); with "gorgeous pages" a small heart
+// pops onto its top-right corner; with "the eye" it blinks; with the question it turns into a "?"
+// and back; with the answer a little of the vine grows on its top-left corner.
+const HEAD_PLANT = 0.0125 // the vine's scale on the heading, × its type size (px)
 
 const SAY = 'A software engineer to be (BS Software Engineering, NUST, class of 2028, based in Islamabad), in love with dynamic sites and gorgeous pages that mesmerize the eye. What do I think? Software is meant to be beautiful.'
 
@@ -79,6 +83,24 @@ const TP = {
 const SWITCH_IN = 1.3 // s (after the swoosh of the dive: kept close behind it)
 const SWITCH_OUT = 1.1 // s
 const BURST_EACH = 0.36
+// The tiles burst out in off-white and greys, and each settles into the grid's own colour as it
+// lands (from this far into its burst, to a little after).
+const TINT_WHITE = [243, 241, 236]
+const TINTS = [TINT_WHITE, [214, 212, 206], [172, 170, 165], [124, 123, 119], [82, 81, 79]]
+const BASE_RGB = [10, 10, 11] // About.css --base
+const BAND_RGB = [18, 18, 20] // About.css --band
+const SETTLE_FROM = 0.5 // of a tile's burst
+const SETTLE_PAST = 0.03 // of the transition, after it lands (the last tile still settles by its end)
+const SEED_SETTLE = [0.34, 0.72] // the first tile (the frame): white, settling as it widens
+// Each tile's shade, scattered (mostly the lighter ones; the darker greys here and there).
+const SHADE_OF = [
+  [0, 2, 1, 3, 0],
+  [3, 0, 1, 0, 2],
+  [1, 4, -1, 2, 0],
+  [0, 1, 0, 4, 1],
+  [2, 0, 3, 0, 1],
+]
+const tintOf = (r, c) => TINTS[SHADE_OF[r][c]]
 // The lines, on the scroll: [in from, in to, out from, out to], as parts of q.
 const T = {
   slots: [
@@ -142,6 +164,7 @@ const ease = (v) => (v < 0.5 ? 4 * v * v * v : 1 - (-2 * v + 2) ** 3 / 2) // cub
 const out = (v) => 1 - (1 - v) ** 3
 const back = (v, s = 1.6) => 1 + (s + 1) * (v - 1) ** 3 + s * (v - 1) ** 2 // overshoots, settles
 const mix = (a, b, t) => a + (b - a) * t
+const mixRgb = (a, b, t) => `rgb(${a.map((v, i) => Math.round(mix(v, b[i], t))).join(' ')})`
 const px = (v) => Math.round(v * 10) / 10
 
 const EYE_AT = LINES.findIndex((l) => l.includes(EYE))
@@ -155,6 +178,37 @@ const STOPS = T.slots.map(([, inTo, outFrom], i) => {
   return (from + outFrom) / 2
 })
 const word = (w) => (typeof w === 'string' ? { t: w } : w)
+
+// One piece of the vine (VINE, src/lib/vine.js): stalks, leaves, and its flower; grown from JS.
+function VinePiece() {
+  return (
+    <g className="about__vine">
+      {VINE.stalks.map(({ d }, i) => (
+        <path key={i} className="about__stalk" d={d} pathLength="1" />
+      ))}
+      {VINE.leaves.map(({ x, y, rot, len, bud }, i) => (
+        <g key={i} transform={`translate(${x} ${y}) rotate(${rot})`}>
+          <g className="about__leaf" transform="scale(0)">
+            <path className={bud ? 'about__bud' : 'about__leaf-body'} d={leafPath(len, bud)} />
+            {!bud && <path className="about__leaf-vein" d={veinPath(len)} />}
+          </g>
+        </g>
+      ))}
+      <g transform={`translate(${FLOWER.x} ${FLOWER.y})`}>
+        {Array.from({ length: FLOWER.petals }, (_, i) => (
+          <g key={i} className="about__petal" transform="scale(0)">
+            <path className="about__petal-body" d={petalPath(FLOWER.len)} />
+            <path className="about__petal-vein" d={veinPath(FLOWER.len * 0.75)} />
+          </g>
+        ))}
+        <g className="about__heart" transform="scale(0)">
+          <circle className="about__heart-out" r="8.5" />
+          <circle className="about__heart-in" r="3.6" />
+        </g>
+      </g>
+    </g>
+  )
+}
 
 // A sheet's notes (placed from JS): a quiet label at the top of the cell, the value at its foot.
 function Sheet({ className, items, values = {} }) {
@@ -235,7 +289,9 @@ export default function About({ onHold, onSettle }) {
     const frame = $('.about__frame')
     const caret = $('.about__caret')
     const labels = $$('.about__label')
-    const headings = $$('.about__label-i')
+    const head = $('.about__label')
+    const headWord = $('.about__head-word')
+    const headPlant = $('.about__head-plant')
     const lines = $$('.about__line').map((el) => ({
       el,
       words: [...el.querySelectorAll('.about__wi')],
@@ -250,7 +306,8 @@ export default function About({ onHold, onSettle }) {
     const capTassel = $('.about__tassel')
     const askLayer = $('.about__asks')
     const askMarks = $$('.about__qm')
-    const vines = $$('.about__vine').map((g) => ({
+    // The frame's two corners' vines, then the heading's.
+    const vines = [...$$('.about__vines .about__vine'), $('.about__head-plant .about__vine')].map((g) => ({
       g,
       stalks: [...g.querySelectorAll('.about__stalk')],
       leaves: [...g.querySelectorAll('.about__leaf')],
@@ -271,7 +328,9 @@ export default function About({ onHold, onSettle }) {
         const d = Math.max(Math.abs(r - 2), Math.abs(c - 2)) // ring: 1 next to the frame, 2 outside
         const jitter = ((r * 7 + c * 3) % 5) * 0.005 // not all at once
         const at = TP.burst[0] + (d - 1) * 0.2 + jitter * 6
-        cells.push({ el, r, c, d, span: [at, at + BURST_EACH] })
+        const tint = tintOf(r, c)
+        const settle = [at + BURST_EACH * SETTLE_FROM, at + BURST_EACH + SETTLE_PAST]
+        cells.push({ el, r, c, d, span: [at, at + BURST_EACH], tint, settle, to: band ? BAND_RGB : BASE_RGB })
       }
     }
 
@@ -326,7 +385,7 @@ export default function About({ onHold, onSettle }) {
         keys.push([T.slots[i - 1][2], frameW[i - 1]], [T.slots[i][0] + FIT, to])
         if (i === ASK_AT) keys.push([T.ask[0], askFrameW], [T.ask[1], frameW[i]])
       }
-      geo = { vw, vh, a, b: fh * 0.8, fh, fs, keys, askW: askW * k }
+      geo = { vw, vh, a, b: fh * 0.8, fh, fs, keys, askW: askW * k, headFs: parseFloat(getComputedStyle(head).fontSize) }
     }
     const widthAt = (q) => {
       const { keys } = geo
@@ -355,13 +414,17 @@ export default function About({ onHold, onSettle }) {
       const inset = `scale(${u}) translate(${VINE_ON_EDGE} ${VINE_ON_EDGE})`
       vines[0].g.setAttribute('transform', `translate(${px(x0)} ${px(y0)}) ${inset}`)
       vines[1].g.setAttribute('transform', `translate(${px(x1)} ${px(y1)}) rotate(180) ${inset}`)
+      const hu = Math.round(geo.headFs * HEAD_PLANT * 100) / 100
+      vines[2].g.setAttribute('transform', `scale(${hu}) translate(${VINE_ON_EDGE * 0.4} ${VINE_ON_EDGE * 0.4})`)
     }
     const drawVines = () => {
       vineLayer.style.visibility = grow.v > 0 ? 'visible' : 'hidden'
+      headPlant.style.visibility = vineLayer.style.visibility
       if (grow.v <= 0) return
       placeVines()
       vines.forEach(({ stalks, leaves, petals, heart }, n) => {
-        const v = clamp01((grow.v - n * VINE_LAG) / (1 - VINE_LAG))
+        const lag = n * VINE_LAG // each piece a little after the last
+        const v = clamp01((grow.v - lag) / (1 - lag))
         VINE.stalks.forEach(({ at }, i) => {
           const p = out(part(v, at))
           stalks[i].style.strokeDashoffset = String(r2(1 - p))
@@ -634,14 +697,20 @@ export default function About({ onHold, onSettle }) {
         if (leaning) {
           liveEl.style.fontWeight = ''
           liveEl.style.transform = ''
+          headWord.style.fontWeight = ''
+          headWord.style.transform = ''
           leaning = false
         }
         lean = 0
         return
       }
       leaning = true
-      liveEl.style.fontWeight = String(Math.round(mix(LIVE_WEIGHT[0], LIVE_WEIGHT[1], Math.abs(lean))))
-      liveEl.style.transform = `skewX(${px(-LIVE_LEAN * lean)}deg)`
+      const weight = String(Math.round(mix(LIVE_WEIGHT[0], LIVE_WEIGHT[1], Math.abs(lean))))
+      const skew = `skewX(${px(-LIVE_LEAN * lean)}deg)`
+      for (const el of [liveEl, headWord]) {
+        el.style.fontWeight = weight
+        el.style.transform = skew
+      }
     }
     if (!reduced) gsap.ticker.add(liveTick)
 
@@ -750,6 +819,7 @@ export default function About({ onHold, onSettle }) {
       frameRect.setAttribute('y', fy0)
       frameRect.setAttribute('width', Math.max(0, fw))
       frameRect.setAttribute('height', Math.max(0, fhh))
+      frameRect.style.fill = mixRgb(TINT_WHITE, BASE_RGB, ease(part(tp, SEED_SETTLE)))
 
       // The grid around it, each cell bursting out from near the centre to its place.
       const xs = [0, Math.max(0, Math.round(fx0 - a)), fx0, fx1, Math.min(vw, Math.round(fx1 + a)), vw]
@@ -777,6 +847,7 @@ export default function About({ onHold, onSettle }) {
         cell.el.setAttribute('y', y)
         cell.el.setAttribute('width', Math.max(0, x1 - x))
         cell.el.setAttribute('height', Math.max(0, y1 - y))
+        cell.el.style.fill = mixRgb(cell.tint, cell.to, ease(part(tp, cell.settle)))
       }
       // The page reads as dark once the burst is mostly over: the nav turns light.
       // Once every cell has landed, a dark backing goes in behind them: at fractional display
@@ -835,14 +906,12 @@ export default function About({ onHold, onSettle }) {
           el.style.transform = `translateY(${px((1 - ein) * 110 - eout * 110)}%)`
         })
       })
-      // The heading: each line's rises in as its line does and leaves with it (the first is up
-      // from the start, with the grid).
-      headings.forEach((el, i) => {
-        const [i0, i1, o0, o1] = T.slots[i]
-        const hin = i === 0 ? 1 : ease(part(q, [i0, i1]))
-        const hout = ease(part(q, [o0, o1]))
-        el.style.transform = `translateY(${px((1 - hin) * 130 - hout * 130)}%)`
-      })
+      // The heading plays along with the line that's up (see HEAD_PLANT): from halfway into it
+      // until it starts to leave. (The lean is liveTick's; the plant grows with the vine.)
+      const up = (i) => q >= (T.slots[i][0] + T.slots[i][1]) / 2 && q < T.slots[i][2]
+      head.classList.toggle('is-love', up(PAGES_AT))
+      head.classList.toggle('is-blink', up(EYE_AT))
+      head.classList.toggle('is-ask', up(ASK_AT))
       // The question mark: dropped in with a tilt, the line shifting to make room.
       const ap = part(q, T.ask)
       const ae = ap > 0 ? back(ap, 2.2) : 0
@@ -953,11 +1022,14 @@ export default function About({ onHold, onSettle }) {
         <path className="about__cross" />
       </svg>
       <p className="about__label" aria-hidden="true">
-        {HEADINGS.map((h) => (
-          <span key={h} className="about__label-i">
-            {h}
-          </span>
-        ))}
+        <span className="about__head-word">About</span>
+        <span className="about__head-ask">?</span>
+        <svg className="about__love" viewBox="0 0 24 22">
+          <path d="M12 21C5 15.5 1 11.6 1 7.2 1 3.8 3.6 1.2 6.9 1.2c2.1 0 3.9 1.1 5.1 2.8 1.2-1.7 3-2.8 5.1-2.8 3.3 0 5.9 2.6 5.9 6 0 4.4-4 8.3-11 13.8Z" />
+        </svg>
+        <svg className="about__head-plant">
+          <VinePiece />
+        </svg>
       </p>
       <div className="about__frame" aria-hidden="true">
         <span className="about__caret" />
@@ -1040,31 +1112,7 @@ export default function About({ onHold, onSettle }) {
       {/* The vine round the frame's corners: outside it, so it can grow over its edges. */}
       <svg className="about__vines" aria-hidden="true">
         {['tl', 'br'].map((corner) => (
-          <g key={corner} className="about__vine">
-            {VINE.stalks.map(({ d }, i) => (
-              <path key={i} className="about__stalk" d={d} pathLength="1" />
-            ))}
-            {VINE.leaves.map(({ x, y, rot, len, bud }, i) => (
-              <g key={i} transform={`translate(${x} ${y}) rotate(${rot})`}>
-                <g className="about__leaf" transform="scale(0)">
-                  <path className={bud ? 'about__bud' : 'about__leaf-body'} d={leafPath(len, bud)} />
-                  {!bud && <path className="about__leaf-vein" d={veinPath(len)} />}
-                </g>
-              </g>
-            ))}
-            <g transform={`translate(${FLOWER.x} ${FLOWER.y})`}>
-              {Array.from({ length: FLOWER.petals }, (_, i) => (
-                <g key={i} className="about__petal" transform="scale(0)">
-                  <path className="about__petal-body" d={petalPath(FLOWER.len)} />
-                  <path className="about__petal-vein" d={veinPath(FLOWER.len * 0.75)} />
-                </g>
-              ))}
-              <g className="about__heart" transform="scale(0)">
-                <circle className="about__heart-out" r="8.5" />
-                <circle className="about__heart-in" r="3.6" />
-              </g>
-            </g>
-          </g>
+          <VinePiece key={corner} />
         ))}
       </svg>
     </section>
