@@ -1,50 +1,120 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { MorphSVGPlugin } from 'gsap/MorphSVGPlugin'
 import { TOOL_GROUPS } from '../data/tools.js'
 import { createRatchet } from '../lib/ratchetSound.js'
 import './Toolkit.css'
 
 /*
  * Toolkit: what I use. It takes over from Work on the same grid (pulled up over Work's way out, so
- * the two views are one picture at the swap; it's not drawn until then). Then, played on its own
- * clock once the scroll is in (and back, the same way, on the way out above):
+ * the two views are one picture at the swap; it's not drawn until then).
  *
- *   1. "Toolkit" comes in, front and centre, on Work's navy grid.
- *   2. It turns, half a turn about its upright, like a sign: a short wind back, then round, past
- *      and settling (a click). At edge-on, with nothing of it showing, everything flips: the sheet
- *      goes warm white, its lines black, its glow a deep blood red; and the sign's back face reads
+ * Played on its own clock once the scroll is in (and back, the same way, on the way out above):
+ *   1. "Toolkit", in white, rises from below to the centre, while two black panels close in from
+ *      the sides over Work's grid and meet behind it.
+ *   2. It turns, half a turn about its upright, like a sign, snappy, straight home (a click). At
+ *      edge-on the panels become the page, warm white from here on, and the sign's back face reads
  *      "Tool" with "kit" in a script.
- *   3. The word rises to be the heading, and the sheet is drawn: each group's dimension line, its
- *      label, then its tools dropping into place.
+ *   3. The word rises to be the heading, and the stage comes in: one shape in a fine frame, the
+ *      first group's name in it, its tools beside it.
  *
- * Each tool's logo is quiet (in the sheet's ink) until pointed at (or tapped): then in its own
- * colours, with a note under its group of what it's for and where it's used.
+ * Then, with the scroll (and settling on each group, never between): the shape turns and morphs
+ * into the next group's, in its colour, two copies of it (in the next groups' colours) following
+ * behind, peeking out while it moves; the frame grows or shrinks to fit it; the name and the tools
+ * change over.
  */
 
-const RUN = 1.3 // × the view: how long the sheet stays pinned
 const PLAY_AT = 0.08 // × the view past the takeover: the turn plays
-const REVERSE_SPEED = 2.6 // going back up: the same play, backwards, this much faster
+const SHAPES_AT = 0.7 // × the view past the takeover: the scroll starts turning the shapes
+const STEP = 0.9 // × the view of scroll per group
+const RUN = SHAPES_AT + STEP * (TOOL_GROUPS.length - 1) + 0.35 // × the view: how long it stays pinned
+const REVERSE_SPEED = 2.6 // going back up: the play, backwards, this much faster
 const CLICK = { rate: 0.86, volume: 0.09 }
 
-export default function Toolkit() {
+// The shapes, one per group (in order), drawn round 0,0 in a 200-wide box; `w`/`h` their size.
+const flower = (r, amp, bumps) => {
+  const pts = []
+  for (let i = 0; i < 144; i++) {
+    const t = (i / 144) * Math.PI * 2
+    const k = r + amp * Math.cos(bumps * t)
+    pts.push(`${(k * Math.sin(t)).toFixed(2)},${(-k * Math.cos(t)).toFixed(2)}`)
+  }
+  return `M${pts.join('L')}Z`
+}
+// A soft plus: arms `a` wide either side of the middle, `l` long, round at their ends, the corners
+// between them filleted (r).
+const plus = (l, a, r) => {
+  const e = l - a
+  const f = a + r
+  return [
+    `M${-a},${-e}A${a},${a} 0 0 1 ${a},${-e}L${a},${-f}A${r},${r} 0 0 0 ${f},${-a}`,
+    `L${e},${-a}A${a},${a} 0 0 1 ${e},${a}L${f},${a}A${r},${r} 0 0 0 ${a},${f}`,
+    `L${a},${e}A${a},${a} 0 0 1 ${-a},${e}L${-a},${f}A${r},${r} 0 0 0 ${-f},${a}`,
+    `L${-e},${a}A${a},${a} 0 0 1 ${-e},${-a}L${-f},${-a}A${r},${r} 0 0 0 ${-a},${-f}Z`,
+  ].join('')
+}
+const SHAPES = [
+  { name: 'circle', w: 176, h: 176, d: 'M0,-88A88,88 0 1,1 0,88A88,88 0 1,1 0,-88Z' },
+  {
+    name: 'square',
+    w: 150,
+    h: 150,
+    d: 'M-53,-75H53A22,22 0 0 1 75,-53V53A22,22 0 0 1 53,75H-53A22,22 0 0 1 -75,53V-53A22,22 0 0 1 -53,-75Z',
+  },
+  { name: 'plus', w: 176, h: 176, d: plus(88, 34, 14) },
+  { name: 'flower', w: 180, h: 180, d: flower(82, 8, 10) },
+]
+
+// The shapes' colours, one per group: the shape in its group's, its two copies in the next two.
+// `ink`: the group's name, written on it.
+const COLORS = [
+  { fill: '#ff4a1c', ink: '#fff7f2' }, // vermilion
+  { fill: '#2340ff', ink: '#f2f4ff' }, // cobalt
+  { fill: '#ffb800', ink: '#1a1200' }, // saffron
+  { fill: '#0f7b5a', ink: '#effaf5' }, // green
+]
+const colorOf = (i) => COLORS[((i % COLORS.length) + COLORS.length) % COLORS.length].fill
+
+const LAG = 0.14 // each copy behind the one before it (the shapes' play: seconds, as it were)
+const MORPH = 0.6 // one shape's change
+const CHANGE = MORPH + 2 * LAG + 0.02 // a group's change, the last copy home included
+const SPAN = CHANGE + 0.4 // a group's stretch of the play: its change, then a hold on it
+const changeAt = (i) => i * SPAN - CHANGE // when group i's change begins (it rests from i * SPAN)
+const clamp01 = (v) => Math.min(1, Math.max(0, v))
+
+export default function Toolkit({ onSettle }) {
   const rootRef = useRef(null)
-  const [active, setActive] = useState(null) // the tool pointed at: its key
 
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger)
+    gsap.registerPlugin(ScrollTrigger, MorphSVGPlugin)
     const root = rootRef.current
     const pin = root.querySelector('.tk__pin')
     const title = root.querySelector('.tk__title')
     const rise = root.querySelector('.tk__rise')
     const sign = root.querySelector('.tk__sign')
     const slot = root.querySelector('.tk__slot')
-    const groups = [...root.querySelectorAll('.tk__group')]
+    const stage = root.querySelector('.tk__stage')
+    const spin = root.querySelector('.tk__spin')
+    const namesWrap = root.querySelector('.tk__names')
+    const listsWrap = root.querySelector('.tk__lists')
+    const html = document.documentElement
+    // Each shape in its own drawing: the drawing turns (about its middle), the shape in it morphs.
+    // The copies, nearest first: each follows the one before it by a beat.
+    const layers = ['front', 'near', 'far'].map((k) => {
+      const svg = root.querySelector(`.tk__shapes--${k}`)
+      return { svg, path: svg.querySelector('path') }
+    })
+    const frame = root.querySelector('.tk__frame')
+    const frameName = root.querySelector('.tk__frame-name')
+    const frameSize = root.querySelector('.tk__frame-size')
+    const names = [...root.querySelectorAll('.tk__name')]
+    const lists = [...root.querySelectorAll('.tk__list')]
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const ratchet = reduced ? null : createRatchet()
-    const html = document.documentElement
 
-    // The flip: the sheet and the nav go light at the turn's edge-on (and back, going back).
+    // The flip: at the turn's edge-on the panels become the page, warm white, and the nav goes
+    // light with it (and both back, going back).
     let light = false
     let surfaceBefore
     const setLight = (on) => {
@@ -58,6 +128,11 @@ export default function Toolkit() {
       else delete html.dataset.surface
     }
 
+    // The panels: the two halves of the view, closing in from its sides.
+    const doors = root.querySelector('.tk__doors')
+    const doorA = root.querySelector('.tk__door--a')
+    const doorB = root.querySelector('.tk__door--b')
+
     // The heading's place: from the middle of the view to the slot at the top (measured).
     const toSlot = () => {
       const p = pin.getBoundingClientRect()
@@ -67,17 +142,12 @@ export default function Toolkit() {
     }
     let geo = toSlot()
 
-    // On a short screen (a phone on its side) the sheet is shrunk just enough to fit under the
-    // heading; never enlarged.
-    const sheet = root.querySelector('.tk__sheet')
-    const fit = () => {
-      sheet.style.setProperty('--fit', '1')
-      const room = pin.clientHeight - sheet.offsetTop - parseFloat(getComputedStyle(pin).paddingBottom)
-      const k = Math.min(1, room / sheet.offsetHeight)
-      sheet.style.setProperty('--fit', String(Math.max(0.2, Math.floor(k * 1000) / 1000)))
+    // The heading's way up: a share of it, so a new size only moves where it's going.
+    const move = { p: 0 }
+    const placeTitle = () => {
+      const p = move.p
+      gsap.set(title, { x: geo.x * p, y: geo.y * p, scale: 1 + (geo.k - 1) * p })
     }
-    fit()
-    document.fonts?.ready.then(fit)
 
     const turn = { a: 0 }
     let lastA = 0
@@ -85,66 +155,83 @@ export default function Toolkit() {
       const a = turn.a
       sign.style.transform = `rotateY(${a.toFixed(2)}deg)`
       setLight(a >= 90)
-      if (lastA < 180 && a >= 180) ratchet?.click(CLICK) // the click: as it swings home
+      if (lastA < 180 && a >= 180) ratchet?.click(CLICK) // the click: as it lands
       lastA = a
+      placeTitle()
     }
 
-    // The front face, drawn like a plotter would: the word's outline left to right, the dimension
-    // line ruled out from its middle as its width (the word's real width, px) counts up, the tags
-    // typed in.
-    const outline = root.querySelector('.tk__outline')
-    const rule = root.querySelector('.tk__dim-rule')
-    const width = root.querySelector('.tk__dim-n')
-    const tags = root.querySelectorAll('.tk__tag')
-    const w = { v: 0 }
-    const wordW = () => Math.round(outline.getBoundingClientRect().width)
-    // (with room either side: the tight tracking lets the last letter overhang the box)
-    const hidden = 'inset(-20% 100% -20% -8%)'
-    const shown = 'inset(-20% -8% -20% -8%)'
+    // The frame round the shape: its size as a share of the stage (the shapes' box is 200 wide),
+    // and the figure in its corner, in the shapes' own units.
+    const box = { w: SHAPES[0].w, h: SHAPES[0].h }
+    const drawFrame = () => {
+      frame.style.setProperty('--fw', String(box.w / 200))
+      frame.style.setProperty('--fh', String(box.h / 200))
+      frameSize.textContent = `${Math.round(box.w)} × ${Math.round(box.h)}`
+    }
+    drawFrame()
+
+    // Which group's name and tools show, and how far: worked out from where the shapes' play is,
+    // nothing else, so however fast or back and forth the scroll goes, one group shows (or two,
+    // crossing over), never a leftover. A group goes out as the next one's change begins, and comes
+    // in partway through its own; the tools one after another, all in before it rests.
+    const showing = (t, i, lag = 0) => {
+      const inn = i === 0 ? 1 : clamp01((t - (changeAt(i) + 0.32) - lag) / 0.3)
+      const out = i === SHAPES.length - 1 ? 1 : 1 - clamp01((t - changeAt(i + 1) - lag) / 0.22)
+      return { a: Math.min(inn, out), dir: inn < 1 ? 1 : -1 }
+    }
+    const put = (el, a, dir, axis) => {
+      el.style.opacity = a.toFixed(3)
+      el.style.visibility = a > 0.001 ? 'visible' : 'hidden'
+      el.style.transform = a >= 0.999 ? '' : `translate${axis}(${((1 - a) * 10 * dir).toFixed(2)}px)`
+    }
+    const drawCopy = (t) => {
+      names.forEach((el, i) => {
+        const { a, dir } = showing(t, i)
+        put(el, a, dir, 'Y')
+      })
+      lists.forEach((ul, i) =>
+        [...ul.children].forEach((li, j) => {
+          const { a, dir } = showing(t, i, j * 0.03)
+          put(li, a, dir, 'X')
+        }),
+      )
+      let k = 0 // the frame's name: the group whose change is past its middle
+      while (k < SHAPES.length - 1 && t >= changeAt(k + 1) + MORPH / 2) k++
+      if (frameName.textContent !== SHAPES[k].name) frameName.textContent = SHAPES[k].name
+    }
+    drawCopy(0)
+
+    // The shapes' first colours: the shape the first group's, the copies the next two.
+    layers.forEach(({ path }, c) => gsap.set(path, { fill: colorOf(c) }))
 
     gsap.set(title, { xPercent: -50, yPercent: -50 })
     // The sign's angle is drawn on every render of the play (not only while the turn's own tweens
-    // run), so however far one frame (or a seek) jumps, the sign and the sheet's colour agree.
+    // run), so however far one frame (or a seek) jumps, the sign and the page's colour agree.
     const tl = gsap.timeline({ paused: true, onUpdate: () => drawTurn() })
-    tl.set(rise, { autoAlpha: 1 }, 0)
-      .fromTo(outline, { clipPath: hidden }, { clipPath: shown, duration: 0.9, ease: 'power3.inOut' }, 0)
-      .fromTo(rule, { scaleX: 0 }, { scaleX: 1, duration: 0.75, ease: 'expo.out' }, 0.35)
-      .fromTo(
-        w,
-        { v: 0 },
-        {
-          v: () => wordW(),
-          duration: 0.75,
-          ease: 'power2.out',
-          onUpdate: () => {
-            width.textContent = String(Math.round(w.v))
-          },
-        },
-        0.35,
-      )
-      .fromTo(tags, { clipPath: hidden }, { clipPath: shown, duration: 0.45, ease: 'steps(8)', stagger: 0.12 }, 0.6)
-      // a beat to read it, a short wind back, then the half turn: past, and back to rest
-      .to(turn, { a: -12, duration: 0.18, ease: 'sine.inOut' }, 1.75)
-      .to(turn, { a: 180, duration: 0.7, ease: 'back.out(1.2)' }, '>')
-      // up to be the heading
-      .to(
-        title,
-        { x: () => geo.x, y: () => geo.y, scale: () => geo.k, duration: 0.85, ease: 'expo.inOut' },
-        '>-0.05',
-      )
-      .addLabel('sheet', '<0.4')
-    groups.forEach((g, i) => {
-      const at = `sheet+=${i * 0.12}`
-      tl.fromTo(g.querySelector('.tk__line'), { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: 'expo.out' }, at)
-        .fromTo(g.querySelectorAll('.tk__tick'), { scaleY: 0 }, { scaleY: 1, duration: 0.3, ease: 'power2.out', stagger: 0.25 }, at)
-        .fromTo(g.querySelector('.tk__label'), { autoAlpha: 0, x: -6 }, { autoAlpha: 1, x: 0, duration: 0.45, ease: 'power3.out' }, `${at}+0.1`)
-        .fromTo(
-          g.querySelectorAll('.tk__tile'),
-          { autoAlpha: 0, y: -14 },
-          { autoAlpha: 1, y: 0, duration: 0.55, ease: 'back.out(1.6)', stagger: 0.045 },
-          `${at}+0.22`,
-        )
-    })
+    // up from below, as the panels close in behind it
+    tl.fromTo(
+      rise,
+      { autoAlpha: 0, y: () => window.innerHeight * 0.5 },
+      { autoAlpha: 1, y: 0, duration: 1.05, ease: 'expo.out' },
+      0,
+    )
+      .set(doors, { autoAlpha: 1 }, 0)
+      .fromTo(doorA, { xPercent: -100 }, { xPercent: 0, duration: 1.1, ease: 'power3.inOut' }, 0)
+      .fromTo(doorB, { xPercent: 100 }, { xPercent: 0, duration: 1.1, ease: 'power3.inOut' }, 0)
+      // a beat, then the turn: half, snappy and straight home (no wind-up, no recoil); at edge-on
+      // the panels become the page
+      .to(turn, { a: 180, duration: 0.6, ease: 'power3.inOut' }, 1.55)
+      .set(doors, { autoAlpha: 0 }, '>')
+      // up to be the heading (as a share of the way, placed from the measured slot)
+      .to(move, { p: 1, duration: 0.85, ease: 'expo.inOut' }, '>-0.05')
+      // the stage: the frame opens out, the shapes turn in, then the names and the tools (each
+      // its own wrapper: what's inside is the scroll's alone)
+      .addLabel('stage', '<0.35')
+      .set(stage, { autoAlpha: 1 }, 'stage')
+      .fromTo(frame, { autoAlpha: 0, scale: 0.7 }, { autoAlpha: 1, scale: 1, duration: 0.8, ease: 'expo.out' }, 'stage')
+      .fromTo(spin, { scale: 0, rotation: -120 }, { scale: 1, rotation: 0, duration: 0.9, ease: 'expo.out' }, 'stage+=0.05')
+      .fromTo(namesWrap, { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 'stage+=0.45')
+      .fromTo(listsWrap, { autoAlpha: 0, x: 12 }, { autoAlpha: 1, x: 0, duration: 0.5, ease: 'power3.out' }, 'stage+=0.5')
 
     if (import.meta.env.DEV) window.__toolkitTimeline = tl
 
@@ -154,17 +241,58 @@ export default function Toolkit() {
       onEnter: () => (reduced ? tl.progress(1) : tl.timeScale(1).play()),
       onLeaveBack: () => (reduced ? tl.progress(0) : tl.timeScale(REVERSE_SPEED).reverse()),
       onRefresh: () => {
-        // A new size: the heading's place again (kept where the play has got to).
-        const p = tl.progress()
-        fit()
+        // A new size: the heading's place again (the play kept where it is; not re-recorded,
+        // which would take its starts from wherever it had got to).
         geo = toSlot()
-        tl.invalidate().progress(p)
-        if (light) html.dataset.surface = 'light'
+        placeTitle()
       },
     })
+
+    // The shapes, with the scroll: a step per group, each the shape turning and morphing into the
+    // next (a half turn, so each lands upright) and taking its colour, the copies following further
+    // behind, the frame refitting. The names and tools follow where it is (drawCopy).
+    const morph = gsap.timeline({
+      paused: true,
+      defaults: { ease: 'power3.inOut' },
+      onUpdate: () => drawCopy(morph.time()),
+    })
+    morph.addLabel('g0', 0)
+    for (let i = 1; i < SHAPES.length; i++) {
+      const at = changeAt(i)
+      const s = SHAPES[i]
+      layers.forEach(({ svg, path }, c) =>
+        morph
+          .to(path, { morphSVG: s.d, fill: colorOf(i + c), duration: MORPH }, at + c * LAG)
+          .to(svg, { rotation: i * 180, duration: MORPH }, at + c * LAG),
+      )
+      morph.to(box, { w: s.w, h: s.h, duration: MORPH, onUpdate: drawFrame }, at).addLabel(`g${i}`, i * SPAN)
+    }
+    if (import.meta.env.DEV) window.__toolkitMorph = morph
+
+    // Settling on a group once the scroll stops between two: a short glide there (Lenis, as About's
+    // lines), never a jump that fights the smooth scroll.
+    let settle = 0
+    const shapes = ScrollTrigger.create({
+      trigger: root,
+      start: () => `top+=${window.innerHeight * SHAPES_AT} top`,
+      end: 'bottom bottom',
+      animation: morph,
+      scrub: reduced ? true : 0.6,
+      onUpdate: (self) => {
+        clearTimeout(settle)
+        if (reduced || !onSettle) return
+        settle = setTimeout(() => {
+          const t = self.progress * morph.duration()
+          const k = Math.round(t / SPAN)
+          if (self.progress <= 0 || self.progress >= 1 || Math.abs(t - k * SPAN) < 0.02) return
+          onSettle(self.start + ((k * SPAN) / morph.duration()) * (self.end - self.start))
+        }, 160)
+      },
+    })
+
     // Not drawn until it's the view: from the moment Work's view lets go (the two are one picture).
-    // Going back up, it stays until its play has run back to the start (navy again, nothing on it:
-    // Work's picture), so a quick scroll up never cuts the sheet away mid-turn.
+    // Going back up, it stays until its play has run back to the start (black again, nothing on it:
+    // Work's picture), so a quick scroll up never cuts it away mid-turn.
     let above = true
     const hideIfDone = () => {
       if (above && tl.progress() === 0) root.classList.remove('is-here')
@@ -185,105 +313,82 @@ export default function Toolkit() {
 
     return () => {
       trigger.kill()
+      shapes.kill()
+      clearTimeout(settle)
       here.kill()
-      tl.kill()
+      // undo every style the plays left (so a reload of this code in dev starts from nothing)
+      morph.revert()
+      tl.revert()
+      gsap.set([title, sign], { clearProps: 'transform' })
+      root.classList.remove('is-here')
       ratchet?.close()
       setLight(false)
     }
-  }, [])
-
-  // The grid glows round the pointer (not on touch), as Work's, in the sheet's colour.
-  const onPinMove = (e) => {
-    if (e.pointerType === 'touch') return
-    const pin = e.currentTarget
-    const box = pin.getBoundingClientRect()
-    pin.style.setProperty('--gx', `${e.clientX - box.left}px`)
-    pin.style.setProperty('--gy', `${e.clientY - box.top}px`)
-    pin.classList.add('is-lit')
-  }
-  const onPinLeave = (e) => e.currentTarget.classList.remove('is-lit')
+  }, [onSettle])
 
   return (
     <section ref={rootRef} className="tk" aria-label="Toolkit" style={{ height: `${(1 + RUN) * 100}svh` }}>
-      <div className="tk__pin" onPointerMove={onPinMove} onPointerLeave={onPinLeave}>
-        <div className="tk__glow" aria-hidden="true" />
-        {/* The front's outline: the word's edge grown by a hairline, less the word itself. */}
-        <svg className="tk__defs" width="0" height="0" aria-hidden="true" focusable="false">
-          <filter id="tk-outline" x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB">
-            <feMorphology in="SourceAlpha" operator="dilate" radius="1.2" result="grown" />
-            <feComposite in="grown" in2="SourceAlpha" operator="out" result="ring" />
-            <feFlood floodColor="#f3f1ec" floodOpacity="0.88" />
-            <feComposite in2="ring" operator="in" />
-          </filter>
-        </svg>
-        {/* The heading's place once the sheet is drawn (measured; never seen). */}
+      <div className="tk__pin">
+        {/* The heading's place once the stage is in (measured; never seen). */}
         <p className="tk__slot tk__face" aria-hidden="true">
           Tool<span className="tk__kit">kit</span>
         </p>
         <h2 className="tk__title">
           <span className="tk__rise">
             <span className="tk__sign">
-              {/* The front: the word as a drawing, outlined, with its dimension and its tags. */}
-              <span className="tk__face tk__face--front">
-                <span className="tk__dim-top" aria-hidden="true">
-                  <i className="tk__dim-rule" />
-                  <b className="tk__dim-w">
-                    W <span className="tk__dim-n">0</span>
-                  </b>
-                </span>
-                <span className="tk__outline">Toolkit</span>
-                <span className="tk__tag tk__tag--l" aria-hidden="true">
-                  Fig. toolkit_final_2
-                </span>
-                <span className="tk__tag tk__tag--r" aria-hidden="true">
-                  Cabinet Grotesk / Bold
-                </span>
-              </span>
+              <span className="tk__face tk__face--front">Toolkit</span>
               <span className="tk__face tk__face--back" aria-hidden="true">
                 Tool<span className="tk__kit">kit</span>
               </span>
             </span>
           </span>
         </h2>
-        <div className="tk__sheet" onPointerLeave={() => setActive(null)}>
-          {TOOL_GROUPS.map((group, gi) => {
-            const on = group.tools.find((t) => t.key === active)
-            return (
-              <div key={group.name} className="tk__group">
-                <div className="tk__dim">
-                  <i className="tk__tick" />
-                  <span className="tk__label">{group.name}</span>
-                  <i className="tk__line" />
-                  <i className="tk__tick" />
-                </div>
-                <ul className="tk__tiles">
-                  {group.tools.map((t) => (
-                    <li key={t.key}>
-                      <button
-                        type="button"
-                        className={`tk__tile${active === t.key ? ' is-on' : ''}`}
-                        onPointerEnter={(e) => e.pointerType !== 'touch' && setActive(t.key)}
-                        onClick={() => setActive((a) => (a === t.key ? null : t.key))}
-                        onFocus={() => setActive(t.key)}
-                        aria-describedby={active === t.key ? `tk-note-${gi}` : undefined}
-                      >
-                        <img src={t.src} alt="" draggable={false} />
-                        <span>{t.name}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <p id={`tk-note-${gi}`} className="tk__note" aria-live="polite">
-                  {on && (
-                    <span key={on.key} className="tk__note-text">
-                      {on.name} — {on.use}
-                      {on.in.length > 0 && <em> · used in {on.in.join(', ')}</em>}
-                    </span>
-                  )}
+        <div className="tk__stage">
+          <div className="tk__figure">
+            <div className="tk__frame" aria-hidden="true">
+              <i className="tk__corner tk__corner--tl" />
+              <i className="tk__corner tk__corner--tr" />
+              <i className="tk__corner tk__corner--bl" />
+              <i className="tk__corner tk__corner--br" />
+              <span className="tk__frame-name">{SHAPES[0].name}</span>
+              <span className="tk__frame-size" />
+            </div>
+            <div className="tk__spin">
+              {['far', 'near', 'front'].map((k) => (
+                <svg key={k} className={`tk__shapes tk__shapes--${k}`} viewBox="-100 -100 200 200" aria-hidden="true">
+                  <path d={SHAPES[0].d} />
+                </svg>
+              ))}
+            </div>
+            <div className="tk__names">
+              {TOOL_GROUPS.map((g, i) => (
+                <p key={g.name} className="tk__name" style={{ color: COLORS[i].ink }}>
+                  {g.name}
                 </p>
-              </div>
-            )
-          })}
+              ))}
+            </div>
+          </div>
+          <div className="tk__lists">
+            {TOOL_GROUPS.map((g) => (
+              <ul key={g.name} className="tk__list" aria-label={g.name}>
+                {g.tools.map((t) => (
+                  <li key={t.key} className="tk__tool">
+                    <img src={t.src} alt="" draggable={false} />
+                    <span className="tk__tool-name">{t.name}</span>
+                    <span className="tk__tool-use">
+                      {t.use}
+                      {t.in.length > 0 && <em> · {t.in.join(', ')}</em>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </div>
+        {/* The panels: they close in from the sides and, at the turn, become the page. */}
+        <div className="tk__doors" aria-hidden="true">
+          <i className="tk__door tk__door--a" />
+          <i className="tk__door tk__door--b" />
         </div>
       </div>
     </section>

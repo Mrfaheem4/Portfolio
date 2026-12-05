@@ -40,7 +40,7 @@ export const TOOL_GROUPS = [
     name: 'Workbench',
     tools: [
       tool('vscode', 'VS Code', 'where the code gets written'),
-      tool('claude', 'Claude', 'a second pair of hands', ['this site']),
+      tool('claude', 'Claude', 'a second pair of hands'),
       tool('antigravity', 'Antigravity', 'agentic coding'),
     ],
   },

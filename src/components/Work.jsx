@@ -108,7 +108,7 @@ export default function Work() {
     frontRef.current = index
     setAt(index)
     ratchetRef.current?.click(TICK)
-    // The grid pulses: its blue glow washes over the whole view once and fades.
+    // The pulse: a soft white light washes over the view once and fades.
     const pulse = pulseRef.current
     if (pulse && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       pulse.animate([{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], {
@@ -117,17 +117,6 @@ export default function Work() {
       })
     }
   }, [])
-
-  // The grid glows round the pointer (not on touch).
-  const onPinMove = (e) => {
-    if (e.pointerType === 'touch') return
-    const pin = e.currentTarget
-    const box = pin.getBoundingClientRect()
-    pin.style.setProperty('--gx', `${e.clientX - box.left}px`)
-    pin.style.setProperty('--gy', `${e.clientY - box.top}px`)
-    pin.classList.add('is-lit')
-  }
-  const onPinLeave = (e) => e.currentTarget.classList.remove('is-lit')
 
   // The front card's picture goes to the project.
   const onCardClick = useCallback((index) => {
@@ -167,8 +156,7 @@ export default function Work() {
     >
       {/* Where the nav's "Work" goes: past the way in, at the first project. */}
       <span id="work" className="work__mark" style={{ top: `${OUTRO_RUN * 100}svh` }} aria-hidden="true" />
-      <div className="work__pin" onPointerMove={onPinMove} onPointerLeave={onPinLeave}>
-        <div className="work__glow" aria-hidden="true" />
+      <div className="work__pin">
         <div ref={pulseRef} className="work__pulse" aria-hidden="true" />
         {/* The heading plays the front project's effect; remounted to play afresh on each change
             (and on coming back into the section). */}

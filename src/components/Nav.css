@@ -27,7 +27,7 @@
 /* Over the Toolkit's light sheet (from its turn on), dark on warm white. */
 :root[data-surface='light'] .nav {
   --nav-ink: #0b0b0b;
-  --nav-bg: #f4f2ed;
+  --nav-bg: #ebe6dc;
 }
 
 .nav__link {

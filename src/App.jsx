@@ -152,7 +152,7 @@ export default function App() {
           />
         </div>
         <Work />
-        <Toolkit />
+        <Toolkit onSettle={settleScroll} />
       </main>
 
       {import.meta.env.DEV && !loading && (

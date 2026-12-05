@@ -41,11 +41,8 @@
 .work__pin,
 .work-backdrop,
 .tk__pin {
-  /* The room: a deep navy light pooled behind the cards, a faint one from the top left. */
-  background:
-    radial-gradient(55% 60% at 70% 56%, rgb(20 38 125 / 0.3), transparent 72%),
-    radial-gradient(45% 40% at 14% 0%, rgb(243 241 236 / 0.045), transparent 70%),
-    #0a0a0b;
+  /* The room: the hero's black, plain. */
+  background: #0a0a0b;
 }
 
 .work-backdrop {
@@ -56,7 +53,7 @@
   pointer-events: none;
 }
 
-/* Over the grid, under the content: the edges darkened, and a fine grain so the dark isn't flat. */
+/* Under the content: the edges darkened, and a fine grain so the dark isn't flat. */
 .work__pin::after,
 .work-backdrop::after,
 .tk__pin::after {
@@ -70,29 +67,12 @@
     radial-gradient(ellipse 85% 80% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.55));
 }
 
-/* The grid behind: faint hairlines, fading out towards the edges. */
-.work__pin::before,
-.work-backdrop::before,
-.tk__pin::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgb(243 241 236 / 0.07) 2px, transparent 2px),
-    linear-gradient(90deg, rgb(243 241 236 / 0.07) 2px, transparent 2px);
-  background-size: 72px 72px;
-  background-position: center;
-  mask-image: radial-gradient(ellipse 70% 65% at 50% 50%, #000 25%, transparent 80%);
-}
-
 .work__pin > * {
   position: relative;
   z-index: 1;
 }
 
-/* The way out (Work.jsx): the text and the cards fade, the grid stays. */
+/* The way out (Work.jsx): the text and the cards fade, the room stays. */
 .work__pin :is(.work__title, .work__body) {
   opacity: var(--exit, 1);
 }
@@ -110,9 +90,7 @@
   pointer-events: none;
 }
 
-.work.is-outro .work__pin::before,
 .work.is-outro .work__pin::after,
-.work.is-outro .work__glow,
 .work.is-outro .work__pulse {
   visibility: hidden;
 }
@@ -121,57 +99,21 @@
   opacity: 0;
 }
 
-/* The grid lit: deep blue, its lines brighter and a small white dot at each crossing. Round the
-   pointer while it's over the section (.work__glow), and across the whole view, briefly, when the
-   project changes (.work__pulse, played from Work.jsx). Both sit on the grid, under the content. */
-.work__pin > .work__glow,
+/* The pulse: when the project changes, a soft white light washes over the middle of the view once
+   and fades (played from Work.jsx). Under the content. */
 .work__pin > .work__pulse {
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   opacity: 0;
-  background-image:
-    linear-gradient(rgb(38 70 235 / 0.75) 2px, transparent 2px),
-    linear-gradient(90deg, rgb(38 70 235 / 0.75) 2px, transparent 2px),
-    radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.3) 0.8px, transparent 1.4px),
-    radial-gradient(ellipse at center, rgb(16 32 140 / 0.42), rgb(16 32 140 / 0.16));
-  /* lines on the 72px grid; dots on a 12px one, so a field of them inside each cell */
-  background-size: 72px 72px, 72px 72px, 12px 12px, 100% 100%;
-  background-position: center;
-}
-
-.work__pin > .work__glow {
-  /* The hover: the same grid lit white, not blue, and quiet, over a faint white wash. The lines are
-     what's left between the cells, each cell a rounded square cut out of one sheet: where four
-     rounded corners meet, the line itself opens into a four-pointed star with curved-in sides. One
-     shape, one opacity, so nothing overlaps. Each 72px tile is one cell with half a 3px line round
-     it; its corners sit on the base grid's crossings (::before, lines 2px from the tile top). */
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cpath fill-rule='evenodd' fill='%23f3f1ec' fill-opacity='0.26' d='M0 0H72V72H0Z M1.5 6.5A5 5 0 0 1 6.5 1.5H65.5A5 5 0 0 1 70.5 6.5V65.5A5 5 0 0 1 65.5 70.5H6.5A5 5 0 0 1 1.5 65.5Z'/%3E%3C/svg%3E"),
-    radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.2) 0.8px, transparent 1.4px),
-    radial-gradient(ellipse at center, rgb(243 241 236 / 0.035), rgb(243 241 236 / 0.015));
-  background-size: 72px 72px, 12px 12px, 100% 100%;
-  background-position: calc(50% + 1px) calc(50% + 1px), center, center;
-  /* A small, soft falloff with no edge to it: strongest at the pointer, thinning out gradually. */
-  mask-image: radial-gradient(
-    circle 300px at var(--gx, 50%) var(--gy, 50%),
-    rgb(0 0 0 / 0.7),
-    rgb(0 0 0 / 0.45) 18%,
-    rgb(0 0 0 / 0.22) 40%,
-    rgb(0 0 0 / 0.08) 65%,
-    rgb(0 0 0 / 0.02) 85%,
+  background: radial-gradient(
+    ellipse 60% 55% at 50% 50%,
+    rgb(243 241 236 / 0.075),
+    rgb(243 241 236 / 0.04) 40%,
+    rgb(243 241 236 / 0.012) 70%,
     transparent
   );
-  transition: opacity 0.6s ease;
-}
-
-.work__pin.is-lit > .work__glow {
-  opacity: 0.8;
-}
-
-.work__pin > .work__pulse {
-  mask-image: radial-gradient(ellipse 70% 65% at 50% 50%, #000 20%, transparent 80%);
 }
 
 /* The heading, as About's: centred, white. */
