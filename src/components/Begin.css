@@ -1,0 +1,98 @@
+/* Begin (Begin.jsx): the loader's ink (Loader.css), one wide rounded button in the middle. */
+.begin {
+  position: fixed;
+  inset: 0;
+  z-index: 110; /* over the loader */
+  display: grid;
+  place-items: center;
+  background: #0a0a0b;
+  color: #f3f1ec;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+}
+
+.begin__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 168px;
+  height: 54px;
+  border: 1.5px solid rgb(243 241 236 / 0.28);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  animation: begin-in 700ms cubic-bezier(0.23, 1, 0.32, 1) 120ms both;
+  transition:
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* the site's ball (the menu button's, the Workflow's), small */
+.begin__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .begin__btn:hover {
+    border-color: #f3f1ec;
+    background: #f3f1ec;
+    color: #0a0a0b;
+  }
+
+  .begin__btn:hover .begin__dot {
+    transform: scale(1.35);
+  }
+}
+
+.begin__btn:active {
+  transform: scale(0.97);
+}
+
+.begin__btn:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 5px;
+}
+
+/* going: the button fades down and shrinks a touch; the ink stays (the loader's, under it) */
+.begin.is-leaving .begin__btn {
+  opacity: 0;
+  transform: scale(0.96);
+  pointer-events: none;
+  transition:
+    opacity 240ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes begin-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .begin__btn {
+    animation-name: begin-fade;
+  }
+
+  .begin.is-leaving .begin__btn {
+    transform: none;
+  }
+}
+
+@keyframes begin-fade {
+  from {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,138 @@
+/*
+ * Loader v1 — spec in docs/decision.md.
+ * Ring size is a unitless number so the stroke can be computed from it:
+ * the SVG viewBox stays 128 wide, and stroke-width is scaled so it always renders at --stroke-px screen px.
+ */
+/* Registered so it can be animated smoothly (the completion morph thins the ring). */
+@property --stroke-px {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 12;
+}
+
+.loader {
+  --ring: 280; /* px, unitless on purpose */
+  --stroke-px: 12;
+
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: #0a0a0b;
+  color: #f3f1ec;
+  isolation: isolate;
+}
+
+@media (min-width: 768px) and (min-height: 600px) {
+  .loader {
+    --ring: 400;
+  }
+}
+@media (min-width: 1280px) and (min-height: 800px) {
+  .loader {
+    --ring: 480;
+  }
+}
+/* Short screens (landscape phones): keep the ring inside the viewport. */
+@media (max-height: 420px) {
+  .loader {
+    --ring: 240;
+  }
+}
+
+.loader__ring {
+  position: relative;
+  width: calc(var(--ring) * 1px);
+  height: calc(var(--ring) * 1px);
+  /* Arrives once, on first paint: a short settle, not a flourish. */
+  animation: loader-in 450ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes loader-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.loader__ring > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* SVG circles start at 3 o'clock; turn back a quarter so the fill starts at 12 and runs clockwise. */
+  transform: rotate(-90deg);
+}
+
+.loader__arc {
+  fill: none;
+  /* viewBox is 128 units across --ring px, so this lands on exactly --stroke-px screen pixels. */
+  stroke-width: calc(var(--stroke-px) * 128 / var(--ring));
+  stroke: currentColor; /* follows .loader's color */
+  stroke-linecap: butt;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.loader__count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: calc(var(--ring) * 0.3px);
+  font-weight: 300;
+  font-variant-numeric: tabular-nums; /* fixed-width digits so the number doesn't jitter */
+  line-height: 1;
+}
+
+.loader__num {
+  display: block;
+  letter-spacing: -0.04em;
+  /* Letter-spacing also trails the last digit, which pushes the ink right by half of it. Pay it back. */
+  margin-inline-end: 0.04em;
+  /* Trim the line box to cap height → baseline so the digits' ink sits at the true centre.
+     (Must be on a block, not the grid/flex container, or it's ignored.) */
+  text-box: trim-both cap alphabetic;
+}
+/* No text-box support (Firefox, older Safari): the face's ascent/descent put the ink ~2.5% low. */
+@supports not (text-box: trim-both cap alphabetic) {
+  .loader__num {
+    transform: translateY(-0.025em);
+  }
+}
+
+/* Reduced motion: full ring, no counting, no scale. */
+.loader[data-state='static'] .loader__arc {
+  stroke-dasharray: none;
+}
+.loader[data-state='static'] .loader__count {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader__ring {
+    animation-name: loader-fade;
+    animation-duration: 300ms;
+  }
+  @keyframes loader-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* Placeholder exit: a plain fade, quicker than the entrance, until the real exit is designed after the hero. */
+.loader[data-state='exit'] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--exit-ms, 400ms) cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.loader__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

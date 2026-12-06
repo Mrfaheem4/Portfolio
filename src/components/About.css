@@ -1,0 +1,708 @@
+/*
+ * About: off-white and grey tiles settling into an off-black grid, the text in its middle cell. Placed and sized from JS
+ * (About.jsx); this holds the look.
+ */
+.about {
+  --paper: #0a0a0b; /* the hero's dark, under the laptop's screen */
+  --ink: #f3f1ec;
+  --base: #0a0a0b;
+  --band: #121214;
+  --about-fs: 48px;
+
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  color: var(--ink);
+}
+
+.about__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Over the laptop's screen: the page goes plain (dark) before the first tile opens. */
+.about__plate {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  opacity: 0;
+}
+
+.about__grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Behind the cells once they've all landed (see About.jsx): seams between them show dark. */
+.about__back {
+  fill: var(--base);
+  visibility: hidden;
+}
+
+.about__cell {
+  fill: var(--base);
+  shape-rendering: crispEdges;
+}
+
+.about__cell.is-band {
+  fill: var(--band);
+}
+
+.about__lines,
+.about__cross {
+  fill: none;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+  opacity: var(--chrome, 0);
+}
+
+.about__lines {
+  stroke: rgb(243 241 236 / 0.09);
+}
+
+.about__cross {
+  stroke: rgb(243 241 236 / 0.55);
+}
+
+/* The heading over the frame: "About", centred in the cell above the bands (placed from JS). It
+   plays along with each line (About.jsx: is-love, is-blink, is-ask; the lean and the plant from JS). */
+.about__label {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  margin: 0;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(20px, 2vw, 30px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #fff;
+  opacity: 0;
+}
+
+.about__head-word {
+  display: inline-block;
+  transform-origin: 50% 60%;
+  transition:
+    opacity 0.35s ease,
+    filter 0.35s ease,
+    scale 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* The question: the word folds away into a "?", holds, and comes back. */
+.about__head-ask {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  opacity: 0;
+  scale: 0.4;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.about__label.is-ask .about__head-word {
+  animation: about-head-fold 2.4s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.about__label.is-ask .about__head-ask {
+  animation: about-head-ask 2.4s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+@keyframes about-head-fold {
+  0%,
+  100% {
+    opacity: 1;
+    scale: 1;
+    filter: blur(0);
+  }
+
+  22%,
+  72% {
+    opacity: 0;
+    scale: 0.35 0.6;
+    filter: blur(6px);
+  }
+}
+
+@keyframes about-head-ask {
+  0%,
+  12%,
+  88%,
+  100% {
+    opacity: 0;
+    scale: 0.4;
+    rotate: -20deg;
+    filter: blur(6px);
+  }
+
+  30%,
+  66% {
+    opacity: 1;
+    scale: 1.25;
+    rotate: 0deg;
+    filter: blur(0);
+  }
+
+  40% {
+    rotate: 10deg;
+  }
+
+  52% {
+    rotate: -5deg;
+  }
+}
+
+/* The eye: it blinks, twice, every few seconds. */
+.about__label.is-blink .about__head-word {
+  animation: about-head-blink 3.2s ease-in-out -2.6s infinite;
+}
+
+@keyframes about-head-blink {
+  0%,
+  82%,
+  89%,
+  100% {
+    scale: 1 1;
+  }
+
+  85%,
+  93% {
+    scale: 1.04 0.08;
+  }
+
+  96% {
+    scale: 1 1;
+  }
+}
+
+/* "gorgeous pages": a small heart on its top-right corner, popped on, beating. */
+.about__love {
+  position: absolute;
+  top: -0.3em;
+  right: -0.62em;
+  width: 0.55em;
+  height: auto;
+  overflow: visible;
+  fill: #c4324f;
+  opacity: 0;
+  scale: 0;
+  rotate: 14deg;
+  transition:
+    opacity 0.2s ease,
+    scale 0.25s ease;
+}
+
+.about__label.is-love .about__love {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 0.15s ease,
+    scale 0.55s cubic-bezier(0.34, 1.8, 0.64, 1);
+  animation: about-love-beat 1.3s ease-in-out 0.6s infinite;
+}
+
+@keyframes about-love-beat {
+  0%,
+  40%,
+  100% {
+    scale: 1;
+  }
+
+  12% {
+    scale: 1.18;
+  }
+
+  26% {
+    scale: 1.08;
+  }
+}
+
+/* The answer: a little of the vine on its top-left corner (grown with the frame's). */
+.about__head-plant {
+  position: absolute;
+  top: -0.2em;
+  left: -0.45em;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about__label.is-blink .about__head-word,
+  .about__label.is-ask .about__head-word,
+  .about__label.is-ask .about__head-ask,
+  .about__label.is-love .about__love {
+    animation: none;
+  }
+}
+
+/* The frame: the middle cell. It clips its text, so a line is cut as the frame narrows. */
+.about__frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.about__caret {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 34%;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  animation: about-caret 1.05s steps(1) infinite;
+}
+
+@keyframes about-caret {
+  50% {
+    visibility: hidden;
+  }
+}
+
+.about__line {
+  --shift: 0px;
+
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: none;
+  margin: 0;
+  transform: translate(calc(-50% + var(--shift)), -50%);
+  white-space: nowrap;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--about-fs);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+
+/* A word, rising through its own mask. */
+.about__w {
+  display: inline-block;
+  overflow: hidden;
+  padding: 0.1em 0 0.16em;
+  margin: -0.1em 0 -0.16em;
+  vertical-align: bottom;
+}
+
+.about__w.is-dim {
+  color: rgb(243 241 236 / 0.42);
+}
+
+.about__wi {
+  display: inline-block;
+  transform: translateY(110%);
+}
+
+/* The facts round the first line: one to a cell, a quiet label at the cell's top, the value at its
+   foot. Each line is masked so it rises into place, like the words. */
+.about__facts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.about__fact {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(10px, 1.1vw, 16px) clamp(10px, 1.1vw, 16px) clamp(9px, 1vw, 14px);
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.about__fact-key,
+.about__fact-value {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.about__fact-key > span,
+.about__fact-value > span {
+  display: inline-block;
+  transform: translateY(110%);
+}
+
+.about__fact-key {
+  font-size: clamp(10px, 0.8vw, 12px);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(243 241 236 / 0.42);
+}
+
+.about__fact-value {
+  font-size: clamp(13px, 1.15vw, 17px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+/* The spec sheet's small drawings, in the value's line. */
+.about__spec-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+}
+
+.about__spec-aa {
+  font-size: 1.3em;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin-right: 0.15em;
+}
+
+.about__swatch {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(243 241 236 / 0.28);
+}
+
+.about__spec-art {
+  width: 3.2em;
+  height: 1.05em;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.about__spec-art rect {
+  fill: rgb(243 241 236 / 0.08);
+  stroke: rgb(243 241 236 / 0.4);
+  stroke-width: 1;
+}
+
+.about__spec-art circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+.about__spec-art .about__spec-axis {
+  stroke: rgb(243 241 236 / 0.25);
+  stroke-width: 1;
+}
+
+/* "dynamic": its weight and lean are set from JS with the scroll's speed. */
+.about__live {
+  display: inline-block;
+}
+
+/* The signature on the last line, written on; and the nod on to the work below it. */
+.about__sign {
+  --write: -6%;
+
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  visibility: hidden;
+  background: var(--ink);
+  /* The signature's shapes, cut by a soft edge that sweeps across as it's written. */
+  mask-image:
+    linear-gradient(90deg, #000 var(--write), transparent calc(var(--write) + 6%)), url('/icons/signature.svg');
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  mask-composite: intersect;
+}
+
+.about__nod {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(11px, 0.85vw, 13px);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgb(243 241 236 / 0.55);
+}
+
+.about__nod-arrow {
+  display: inline-block;
+  margin-left: 0.4em;
+  animation: about-nod 1.6s ease-in-out infinite;
+}
+
+@keyframes about-nod {
+  0%,
+  100% {
+    translate: 0 -1px;
+  }
+
+  50% {
+    translate: 0 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about__nod-arrow {
+    animation: none;
+  }
+}
+
+/* The question marks round "What do I think?": placed and popped by About.jsx; once in, each bobs
+   a little on its own. */
+.about__asks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.about__qm {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  aspect-ratio: 1;
+  will-change: transform;
+}
+
+.about__qm svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: about-qm-bob 2.6s ease-in-out var(--bob, 0s) infinite alternate;
+}
+
+.about__qm path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.about__qm circle {
+  fill: currentColor;
+}
+
+.about__qm.is-ink {
+  color: rgb(243 241 236 / 0.82);
+}
+
+.about__qm.is-dim {
+  color: rgb(243 241 236 / 0.42);
+}
+
+.about__qm.is-rose {
+  color: #c4324f;
+}
+
+@keyframes about-qm-bob {
+  from {
+    translate: 0 -4%;
+    rotate: -4deg;
+  }
+
+  to {
+    translate: 0 4%;
+    rotate: 4deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about__qm svg {
+    animation: none;
+  }
+}
+
+/* The graduation cap on the first line's frame: charcoal, a gold tassel. */
+.about__cap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.about__cap-band {
+  fill: #2b2b2e;
+}
+
+.about__cap-shade {
+  fill: #1c1c1f;
+}
+
+.about__cap-edge {
+  fill: #232326;
+}
+
+.about__cap-board {
+  fill: #3a3a3e;
+  stroke: rgb(243 241 236 / 0.14);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.about__cap-cord {
+  fill: none;
+  stroke: #e9ad2c;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.about__cap-button,
+.about__cap-knot {
+  fill: #e9ad2c;
+}
+
+.about__cap-fringe {
+  fill: #f2b631;
+}
+
+.about__cap-strand {
+  fill: none;
+  stroke: #c8861a;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+/* The vine round the last line's frame: deep greens, rose red, a warm white heart; dark outlines, as
+   if inked. Stroke widths are in its own units (1/100 of the type size), so they scale with the type. */
+.about__vines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.about__stalk {
+  fill: none;
+  stroke: #2b5a39;
+  stroke-width: 4.2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+
+.about__leaf-body,
+.about__bud {
+  fill: #1d4a2e;
+  stroke: #07150d;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.about__bud {
+  fill: #7a1530;
+}
+
+.about__leaf-vein {
+  fill: none;
+  stroke: #4f8a5e;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.about__petal-body {
+  fill: #9e1636;
+  stroke: #36040f;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.about__petal-vein {
+  fill: none;
+  stroke: #c9415e;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.about__heart-out {
+  fill: #f4ead0;
+  stroke: #0a0a0b;
+  stroke-width: 1.8;
+}
+
+.about__heart-in {
+  fill: #e3c97e;
+}
+
+/* The eyes. */
+.about__eye {
+  display: block;
+  height: 1em;
+  width: auto;
+  aspect-ratio: 76 / 70;
+  overflow: visible;
+}
+
+/* Bright white, black pupils; a dark edge parts the two where they overlap. */
+.about__white {
+  fill: #fff;
+  stroke: var(--base);
+  stroke-width: 3;
+}
+
+.about__pupil {
+  fill: var(--base);
+}
+
+.about__ask {
+  display: inline-block;
+  opacity: 0;
+  transform-origin: 50% 85%;
+}
+
+.about__ask.is-wobble {
+  animation: about-ask 1s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+@keyframes about-ask {
+  30% {
+    rotate: 10deg;
+  }
+  60% {
+    rotate: -5deg;
+  }
+  100% {
+    rotate: 0deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about__caret,
+  .about__ask.is-wobble {
+    animation: none;
+  }
+}

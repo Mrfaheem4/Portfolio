@@ -1,92 +1,102 @@
-﻿import ignittonImg from "../assets/optimized/igniton-1280.webp";
-import dnaAlignImg from "../assets/optimized/dnaalign-1280.webp";
-import drawbee from "../assets/optimized/drawbee-1280.webp";
-import divinityImg from "../assets/optimized/divinity-1280.webp";
-import incandescentImg from "../assets/optimized/incandescent-1280.webp";
-import ignittonSmall from "../assets/optimized/igniton-640.webp";
-import dnaAlignSmall from "../assets/optimized/dnaalign-640.webp";
-import drawbeeSmall from "../assets/optimized/drawbee-640.webp";
-import divinitySmall from "../assets/optimized/divinity-640.webp";
-import incandescentSmall from "../assets/optimized/incandescent-640.webp";
+// The work shown on the site, in order. `lines` is the 2–3 line explanation of each project's main
+// parts; `link` is where it lives (the live site when there is one, otherwise its code). A project
+// with no screenshot names an `art` instead: a drawing of it (components/ProjectArt.jsx).
+// A `link` with no `href` (a private repo) is shown as a note, not a link.
+// `fx` is how the "Work" heading plays while the project is in front (Work.css, .work__title.is-*).
+import ignition from '../assets/optimized/igniton-1280.webp'
+import drawbee from '../assets/optimized/drawbee-1280.webp'
+import divinity from '../assets/optimized/divinity-1280.webp'
+import dnaalign from '../assets/optimized/dnaalign-1280.webp'
+import incandescent from '../assets/optimized/incandescent-1280.webp'
 
-
-
-export const projects = [
+export const PROJECTS = [
   {
-    id: "01",
-    name: "Ignition",
-    tag: "Passion Project",
-    desc: "An interactive automotive experience inspired by Need for Speed, combining racing aesthetics with 3D visuals and motion.",
-    stack: ["Three.js", "GSAP", "React"],
-    image: ignittonImg,
-    imageSmall: ignittonSmall,
-    imageHeight: 607,
-    link: "https://ignitioncars.vercel.app",
+    name: 'Ignition',
+    fx: 'zoom',
+    tag: 'Passion project',
+    lines: [
+      'An interactive automotive experience inspired by Need for Speed.',
+      'Racing aesthetics brought to the browser with real-time 3D visuals and motion.',
+    ],
+    image: ignition,
+    link: { label: 'Visit site', href: 'https://ignitioncars.vercel.app' },
   },
-
   {
-    id: "02",
-    name: "DrawBee",
-    tag: "White Board",
-    desc: "A real-time collaborative drawing app with a focus on creativity and ease of use.",
-    stack: ["Konva.js", "React", "Supabase", "PostgreSQL"],
+    name: 'DrawBee',
+    fx: 'draw',
+    tag: 'Collaborative whiteboard',
+    lines: [
+      'A real-time whiteboard where people draw on the same canvas together.',
+      'A Konva drawing canvas on the front, Supabase and PostgreSQL keeping everyone in sync.',
+    ],
     image: drawbee,
-    imageSmall: drawbeeSmall,
-    imageHeight: 608,
-    link: "https://github.com/Mrfaheem4/DrawBee",
+    link: { label: 'View code', href: 'https://github.com/Mrfaheem4/DrawBee' },
   },
   {
-    id: "03",
-    name: "Ventus",
-    tag: "Browser-based Wind Tunnel",
-    status: "Ongoing",
-    desc: "Exploring airflow in the browser with a GPU-powered 3D fluid simulation. Currently developing the solver and sphere-flow visualization, with custom model support planned.",
-    stack: ["WebGPU", "Three.js", "React", "TypeScript"],
-    artwork: "airflow",
-    link: "https://github.com/Mrfaheem4/Ventus",
+    name: 'Divinity',
+    fx: 'halo',
+    tag: 'Desktop browser',
+    lines: [
+      'A desktop web browser built on Electron, with its own multi-tab engine.',
+      'Tab state stays in sync in real time over IPC, and it opens on a 3D landing made with Three.js.',
+    ],
+    image: divinity,
+    link: { label: 'View code', href: 'https://github.com/Mrfaheem4/Divinity' },
   },
   {
-    id: "04",
-    name: "Divinity",
-    tag: "Desktop Browser",
-    desc: "A custom Electron-based desktop web browser with a native multi-tab engine, real-time IPC-driven state synchronization, and a 3D landing experience rendered with Three.js.",
-    stack: ["Electron", "React", "TypeScript", "Three.js"],
-    image: divinityImg,
-    imageSmall: divinitySmall,
-    imageHeight: 680,
-    link: "https://github.com/Mrfaheem4/Divinity",
+    name: 'Zuban',
+    fx: 'urdu',
+    tag: 'Programming language',
+    lines: [
+      'A statically typed programming language with Roman Urdu syntax, interpreted in C++.',
+      'Every keyword, error message and built-in speaks Roman Urdu, from lexer and parser to type checker and tree-walk interpreter.',
+    ],
+    art: 'zuban',
+    link: { label: 'Repo private for now' }, // no href yet: shown, but not a link
   },
   {
-    id: "05",
-    name: "DNA Align",
-    tag: "Bioinformatics",
-    desc: "Compare and align DNA sequences with an intuitive interface. Built for researchers and bioinformatics enthusiasts.",
-    stack: ["React", "Tailwind"],
-    image: dnaAlignImg,
-    imageSmall: dnaAlignSmall,
-    imageHeight: 675,
-    link: "https://dnaalign.vercel.app",
+    name: 'DNA Align',
+    fx: 'twist',
+    tag: 'Bioinformatics',
+    lines: [
+      'Compare and align DNA sequences through an intuitive interface.',
+      'Built for researchers and bioinformatics enthusiasts.',
+    ],
+    image: dnaalign,
+    link: { label: 'Visit site', href: 'https://dnaalign.vercel.app' },
   },
   {
-    id: "06",
-    name: "TD-Replica",
-    tag: "Creative Coding",
-    desc: "An interactive experiment that turns webcam-tracked hand movements into real-time, shader-driven visuals.",
-    stack: ["React", "TypeScript", "WebGL", "GLSL"],
-    artwork: "gestures",
-    link: "https://github.com/Mrfaheem4/TD-Replica",
+    name: 'TD-Replica',
+    fx: 'track',
+    tag: 'Creative coding',
+    lines: [
+      'An interactive experiment that turns hand movements into visuals.',
+      'Hands tracked live from the webcam drive shader-driven graphics in real time.',
+    ],
+    art: 'hands',
+    link: { label: 'View code', href: 'https://github.com/Mrfaheem4/TD-Replica' },
   },
   {
-    id: "07",
-    name: "Incandescent",
-    tag: "World Clock · My first project",
-    desc: "A world clock for exploring the time across different time zones. The project that started my journey into building for the web.",
-    stack: ["React", "API", "Tailwind"],
-    image: incandescentImg,
-    imageSmall: incandescentSmall,
-    imageHeight: 600,
-    link: "https://incandescent-mu.vercel.app",
+    name: 'Incandescent',
+    fx: 'glow',
+    tag: 'World clock · my first project',
+    lines: [
+      'A world clock for exploring the time across different time zones.',
+      'The project that started my journey into building for the web.',
+    ],
+    image: incandescent,
+    link: { label: 'Visit site', href: 'https://incandescent-mu.vercel.app' },
   },
-];
-
-
+  // Not a project: the last card, saying these aren't all of it.
+  {
+    name: 'And many more',
+    fx: 'track',
+    tag: 'Experiments · coursework · side projects',
+    lines: [
+      "Smaller builds, uni work and ideas still in progress that didn't make this list.",
+      'The rest lives on GitHub, and keeps growing.',
+    ],
+    art: 'more',
+    link: { label: 'See them on GitHub', href: 'https://github.com/Mrfaheem4?tab=repositories' },
+  },
+]

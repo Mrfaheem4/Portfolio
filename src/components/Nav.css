@@ -1,130 +1,346 @@
-html { scrollbar-gutter: stable; }
-html:has(.portfolio-menu[data-open]) { overflow-y: hidden; }
-.navigation-space { height: var(--header-height); }
-.sm-scope { z-index: var(--z-sticky-nav); height: 100dvh; pointer-events: none; }
-.sm-scope .portfolio-menu .staggered-menu-header { padding: 20px var(--gutter); isolation: auto; z-index: auto; }
-.sm-scope .portfolio-menu .nav-surface {
-  --nav-background: var(--surface-home);
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background: var(--nav-background);
-  overflow: clip;
-  pointer-events: none;
-}
-.nav-surface::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("../assets/optimized/paper.webp") repeat center / 960px auto;
-  mix-blend-mode: screen;
-  opacity: var(--texture-opacity);
-  pointer-events: none;
-}
-.nav-ink {
-  position: absolute;
-  inset: 0;
-  overflow: clip;
-  contain: paint;
-  visibility: hidden;
-  pointer-events: none;
-}
-.nav-ink.is-changing { visibility: visible; }
-.nav-ink > span {
-  position: absolute;
-  top: -140%;
-  left: -18%;
-  width: 75%;
-  height: 380%;
-  border-radius: 43% 57% 62% 38% / 58% 35% 65% 42%;
-  background: radial-gradient(ellipse at center, var(--nav-ink-color) 52%, transparent 74%);
-  opacity: 0;
-  transform: scale(0.02, 0.15);
-}
-.nav-ink > span:nth-child(2) {
-  left: 24%;
-  top: -100%;
-  border-radius: 62% 38% 45% 55% / 40% 63% 37% 60%;
-}
-.nav-ink > span:nth-child(3) { left: 66%; top: -170%; }
-.nav-ink.is-changing > span { will-change: transform, opacity; }
-.sm-scope .portfolio-menu .sm-logo { position: relative; z-index: 0; color: var(--color-ink); text-decoration: none; }
-.sm-scope .portfolio-menu .sm-toggle {
-  z-index: 20;
-  min-width: 120px;
-  height: 52px;
+/*
+ * Navigation (Nav.jsx): the Menu button, top right, and the menu it opens. The button takes the
+ * colours of what's under it (the surfaces below); the menu is the page's ink, off-white and greys.
+ */
+.nav {
+  --nav-ink: #d1cfc7; /* the hero's soft dark (Hero.css .is-dark) */
+  --nav-bg: #18181a;
+
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 22px;
-  padding: 0 20px 0 22px;
-  border: 1px solid rgb(255 255 255 / 25%);
-  border-radius: 999px;
-  background: var(--color-accent);
-  color: var(--color-accent-ink);
-  box-shadow: 0 4px 24px rgb(0 0 0 / 12%);
-  font-family: var(--font-outlier);
-  font-size: 12px;
-  font-weight: 400;
-  transition: background-color 300ms ease, box-shadow 500ms ease;
+  padding: clamp(16px, 2.6vw, 32px) clamp(16px, 3.2vw, 44px);
+  color: var(--nav-ink);
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  pointer-events: none; /* only the button takes the pointer: the hero's figure stays reachable */
+  transition: color 300ms ease;
 }
-.sm-scope .portfolio-menu .sm-toggle:hover { background: var(--color-ink-2); box-shadow: 0 8px 32px rgb(0 0 0 / 18%); }
-.sm-scope .portfolio-menu .sm-toggle:active { opacity: 1; }
-.sm-scope .portfolio-menu .sm-toggle:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 5px; border-radius: 999px; }
-.sm-scope .portfolio-menu .sm-toggle-textWrap { width: 5ch; min-width: 5ch; margin: 0; text-align: left; }
-.sm-scope .portfolio-menu .sm-icon-line { height: 1px; }
-.sm-scope .portfolio-menu .sm-prelayers,
-.sm-scope .portfolio-menu .staggered-menu-panel { width: min(560px, 100vw); right: 0; left: auto; }
-.sm-scope .portfolio-menu .staggered-menu-panel {
-  padding: clamp(112px, 15dvh, 160px) 56px 48px;
-  background: #ffffff;
-  color: #000000;
-  border-left: 1px solid #dedede;
-  --color-focus: #000000;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none !important;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #777777 #ffffff;
+
+/* Over a dark section (About's grid), light. */
+:root[data-surface='dark'] .nav {
+  --nav-ink: #f3f1ec;
+  --nav-bg: #0a0a0b;
 }
-.sm-scope .portfolio-menu .sm-panel-inner { position: relative; gap: 32px; }
-.sm-scope .portfolio-menu .sm-panel-list { gap: clamp(10px, 2.2dvh, 24px); }
-.sm-scope .portfolio-menu .sm-panel-itemWrap { padding: 4px 0; }
-.sm-scope .portfolio-menu .sm-panel-item {
+
+/* Over the Toolkit's light sheet, dark on warm white. */
+:root[data-surface='light'] .nav {
+  --nav-ink: #0b0b0b;
+  --nav-bg: var(--page-bg, #ebe6dc);
+}
+
+/* Over the Workflow's ink, light again (its backing lifted a touch, as the page's grain lifts it). */
+:root[data-surface='light'][data-deep] .nav {
+  --nav-ink: #f3f1ec;
+  --nav-bg: color-mix(in srgb, var(--page-bg) 95%, #fff);
+}
+
+/* Open: on the menu's off-white panel, whatever's under it. */
+.nav.is-open {
+  --nav-ink: #0b0b0b;
+  --nav-bg: rgb(11 11 11 / 0.06);
+}
+
+/* Not drawn at all until the introduction is over. */
+.nav:not(.is-on) {
+  visibility: hidden;
+}
+
+.nav__logo {
   display: block;
-  padding: 0 0 12px;
-  font-family: var(--font-display);
-  font-size: clamp(2rem, min(3.6vw, 6dvh), 3.25rem);
-  line-height: 1.3;
-  font-weight: 400;
-  letter-spacing: var(--tracking-display);
-  text-transform: none;
-  color: #000000;
+  height: clamp(26px, 2.6vw, 34px);
+}
+
+/* ── The button: the ball, and "Menu" (rolling to "Close") ──────────────────────────────────── */
+.nav__menu {
+  position: relative;
+  z-index: 2; /* over the menu */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px 9px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--nav-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    background-color 300ms ease,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.nav.is-on .nav__menu {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 420ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 420ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 300ms ease;
+}
+
+.nav.is-on .nav__menu:active {
+  transform: scale(0.96);
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* the ball (the Workflow's, small): it's where the menu grows from */
+.nav__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* the words, one over the other: "Menu" rolls up and out, "Close" up and in */
+.nav__words {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  height: 1.2em;
+  line-height: 1.2;
+}
+
+.nav__words > span {
+  grid-area: 1 / 1;
+  transition: transform 360ms cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+.nav__words > span:last-child {
+  transform: translateY(110%);
+}
+
+.nav.is-open .nav__words > span:first-child {
+  transform: translateY(-110%);
+}
+
+.nav.is-open .nav__words > span:last-child {
+  transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav__menu:hover .nav__dot {
+    transform: scale(1.35);
+  }
+}
+
+.nav__menu:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 3px;
+}
+
+/* ── The menu: a panel from the button, the page dimmed behind it ───────────────────────────── */
+.mn {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* the page behind, dimmed (Nav.jsx: part way while it's open, right down while it jumps) */
+.mn__scrim {
+  position: absolute;
+  inset: 0;
+  background: #050505;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.nav.is-open .mn__scrim {
+  pointer-events: auto; /* a click outside closes it */
+}
+
+.mn__panel {
+  --mn-ink: #0b0b0b;
+
+  position: absolute;
+  top: clamp(8px, 1.4vw, 18px);
+  right: clamp(8px, 1.8vw, 26px);
+  width: min(500px, calc(100vw - 2 * clamp(8px, 1.8vw, 26px)));
+  max-height: calc(100svh - 2 * clamp(8px, 1.4vw, 18px));
+  color: var(--mn-ink);
+  pointer-events: auto;
+  visibility: hidden; /* until it opens (Nav.jsx) */
+}
+
+/* the panel itself: the off-white, grown from the button's ball (Nav.jsx), with a soft shadow so it
+   still stands off the Toolkit's off-white */
+.mn__cover {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  background: #ebe6dc;
+  box-shadow:
+    0 0 0 1px rgb(11 11 11 / 0.08),
+    0 24px 60px -12px rgb(0 0 0 / 0.45);
+  clip-path: circle(0 at 100% 0);
+}
+
+.mn__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding: 78px clamp(22px, 2.4vw, 34px) clamp(20px, 2vw, 28px);
+}
+
+/* the sections, in the page's order, the little ball on its line beside them */
+.mn__list {
+  --row: clamp(44px, min(5.2vw, 7.4svh), 64px); /* one section's height */
+  --gut: 30px; /* room for the line and the ball */
+
+  position: relative;
+  padding-left: var(--gut);
+}
+
+.mn__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mn__list li {
+  height: var(--row);
+}
+
+.mn__rail {
+  position: absolute;
+  left: 6px;
+  top: calc(var(--row) / 2);
+  bottom: calc(var(--row) / 2);
+  width: 2px;
+  background: rgb(11 11 11 / 0.12);
+  border-radius: 2px;
+}
+
+.mn__ball {
+  position: absolute;
+  left: 0;
+  top: calc(var(--row) / 2 - 7px);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--mn-ink);
+  box-shadow: 0 0 0 3px #ebe6dc;
+  transform: translateY(calc(var(--at) * var(--row)));
+  transition: transform 380ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.mn__link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  width: max-content;
+  color: inherit;
   text-decoration: none;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.18em;
-  transition: color 250ms ease;
 }
-.sm-scope .portfolio-menu .sm-panel-item:hover,
-.sm-scope .portfolio-menu .sm-panel-item:focus-visible { color: #444444; }
-.sm-scope .portfolio-menu .sm-panel-itemLabel {
+
+.mn__word {
+  display: inline-flex;
+  font-size: calc(var(--row) * 0.78);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  color: rgb(11 11 11 / 0.3);
+  transition:
+    color 260ms ease,
+    transform 300ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.mn__link.is-at .mn__word {
+  color: var(--mn-ink);
+  transform: translateX(5px);
+}
+
+.mn__ch {
+  display: inline-block;
+  visibility: hidden; /* until it pops in (Nav.jsx) */
+}
+
+/* spec tags, as the hero's */
+.mn__tag {
+  align-self: flex-start;
+  margin-top: calc(var(--row) * 0.14);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgb(11 11 11 / 0.4);
+  visibility: hidden;
+  transition: color 260ms ease;
+}
+
+.mn__link.is-at .mn__tag {
+  color: rgb(11 11 11 / 0.75);
+}
+
+.mn__link:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 6px;
+  border-radius: 6px;
+}
+
+.mn__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(11 11 11 / 0.12);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mn__foot > a {
+  color: rgb(11 11 11 / 0.6);
   text-decoration: none;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.18em;
+  visibility: hidden;
+  transition: color 200ms ease;
 }
-.sm-scope .portfolio-menu .sm-panel-item:is(:hover, :focus-visible) .sm-panel-itemLabel {
-  text-decoration-line: underline;
+
+@media (hover: hover) and (pointer: fine) {
+  .mn__foot > a:hover {
+    color: var(--mn-ink);
+  }
 }
-.sm-scope .portfolio-menu .sm-panel-item:focus-visible { outline-offset: -2px; }
-.sm-backdrop { position: absolute; inset: 0; z-index: 1; background: rgb(0 0 0 / 62%); opacity: 0; pointer-events: none; transition: opacity 500ms ease; }
-[data-open] > .sm-backdrop { opacity: 1; pointer-events: auto; }
+
 @media (max-width: 760px) {
-  .sm-scope .portfolio-menu .staggered-menu-header { padding-block: 12px; }
-  .sm-scope .portfolio-menu .sm-toggle { min-width: 112px; height: 48px; }
-  .sm-scope .portfolio-menu .staggered-menu-panel { padding: 108px var(--gutter) 40px; }
-  .sm-scope .portfolio-menu .sm-panel-item { font-size: clamp(2rem, min(7.5vw, 6dvh), 2.75rem); }
+  .mn__tag {
+    display: none;
+  }
+
+  .mn__foot {
+    justify-content: flex-start;
+    flex-direction: column;
+  }
 }
-@media (max-height: 500px) {
-  .sm-scope .portfolio-menu .staggered-menu-panel { padding-top: 88px; padding-bottom: 24px; }
-  .sm-scope .portfolio-menu .sm-panel-list { gap: 6px; }
-  .sm-scope .portfolio-menu .sm-panel-item { font-size: 1.5rem; padding-bottom: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nav.is-on .nav__menu,
+  .nav__words > span,
+  .nav__dot,
+  .mn__ball,
+  .mn__word {
+    transition: none;
+  }
+  .nav__menu {
+    transform: none;
+  }
+  .mn__cover {
+    clip-path: none;
+  }
+  .mn__ch,
+  .mn__tag,
+  .mn__foot > a {
+    visibility: visible;
+  }
 }
-@media (prefers-reduced-motion: reduce) { .sm-backdrop { transition: none; } }

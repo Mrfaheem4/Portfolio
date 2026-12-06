@@ -1,0 +1,524 @@
+/*
+ * Landing hero: "Hello" inside a measurement rig.
+ *
+ * Starts dark (same #0a0a0b the loader ends on, so the hand-off is seamless) with light ink. As the H
+ * lands and "ello" is about to enter, everything flips to the opposite colours: a `difference`
+ * circle (#fdfbf7 = #0a0a0b + #f3f1ec) spreads from the centre, so the dark background becomes
+ * exactly the off-white #f3f1ec and the light ink exactly #0a0a0b — contrast never dips mid-way. Once it has
+ * covered the screen, .is-light swaps the real colours in underneath and the circle is hidden, so the
+ * finished text renders crisply (text left under a `difference` layer gets choppy edges).
+ */
+.hero {
+  --bg: #0a0a0b;
+  --ink: #f3f1ec; /* off-white, not plain white */
+  --rig: rgb(243 241 236 / 0.7); /* the px labels */
+  --rig-line: rgb(243 241 236 / 0.2); /* the lines: About's hairlines */
+  --rig-cross: rgb(243 241 236 / 0.6);
+
+  position: relative;
+  height: 100svh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  isolation: isolate; /* keeps the difference blend inside the hero */
+}
+
+.hero.is-light {
+  --bg: #f3f1ec;
+  --ink: #0a0a0b;
+  --rig: rgb(10 10 11 / 0.7);
+  --rig-line: rgb(10 10 11 / 0.16);
+  --rig-cross: rgb(10 10 11 / 0.6);
+}
+
+/* The spreading inversion: a small circle (512px) scaled up on the GPU to cover the screen — a
+   screen-sized one would be a ~200MB texture at 2× DPR. Its edge softens a little as it grows,
+   which suits a spreading wipe. */
+.hero__invert {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: 512px;
+  height: 512px;
+  margin: -256px 0 0 -256px;
+  border-radius: 50%;
+  background: #fdfbf7;
+  mix-blend-mode: difference;
+  transform: scale(0);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.hero.is-light .hero__invert {
+  visibility: hidden;
+}
+
+/*
+ * And back: as the laptop lands, a second difference circle spreads out from it, turning the page
+ * dark again and the ink light. Softer than the opening's: #dbd9d2 takes the off-white page to a
+ * charcoal #18181a and the near-black ink to a soft off-white #d1cfc7 (less contrast than black
+ * and white). Once it has covered the
+ * screen, .is-dark swaps the real colours in and the circle hides. The hero then stays dark: the
+ * page from here on (About, Work) is dark too.
+ */
+.hero__darken {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 512px;
+  height: 512px;
+  margin: -256px 0 0 -256px;
+  border-radius: 50%;
+  background: #dbd9d2;
+  mix-blend-mode: difference;
+  transform: scale(0);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.hero.is-dark .hero__darken {
+  visibility: hidden;
+}
+
+.hero.is-light.is-dark {
+  --bg: #18181a;
+  --ink: #d1cfc7;
+  --rig: rgb(209 207 199 / 0.7);
+  --rig-line: rgb(209 207 199 / 0.18);
+  --rig-cross: rgb(209 207 199 / 0.55);
+}
+
+/*
+ * The moving H and its gold trail are bitmaps (canvases drawn once, see Hero.jsx), moved, scaled
+ * and faded on the GPU. Each trail copy holds two pre-blurred canvases — gold and its
+ * under-the-flip colour — and shows one or the other. Stacking for the trail is set from JS.
+ */
+.hero__glyph,
+.hero__trail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.hero__trail {
+  opacity: 0;
+}
+
+.hero__trail canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/*
+ * ── The rig: four full-screen lines, positioned by transform ────────────────────────────────────
+ * About's language on paper: each line is a 1px hairline through a thin window, solid along the box
+ * and fading out past its corners (a mask set from JS), with a small cross on each corner. Vertical
+ * lines are the same strip turned 90°.
+ */
+.hero {
+  --rig-thick: 14px; /* the line's window: tall enough for the tokens; the dash is 1px, centred */
+  --rig-period: 480px; /* the strip is built in runs this long */
+}
+
+.rig__line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  pointer-events: none;
+  will-change: transform; /* moved every frame while the box opens: keep it its own GPU layer */
+}
+
+.rig__line--h {
+  width: 100%;
+  height: var(--rig-thick);
+}
+
+.rig__line--v {
+  width: var(--rig-thick);
+  height: 100%;
+}
+
+/* Vertical lines: the horizontal strip, turned 90° clockwise about the top-left corner. */
+.rig__rotor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: var(--rig-thick);
+  transform-origin: 0 0;
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.rig__track {
+  display: flex;
+  height: var(--rig-thick);
+  width: max-content;
+  /* A 1px rule through the middle of the strip. */
+  background: linear-gradient(var(--rig-line), var(--rig-line)) 0 50% / 100% 1px no-repeat;
+}
+
+.rig__unit {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  flex: none;
+  width: var(--rig-period);
+}
+
+/* A cross on each corner of the box, as on About's frame. */
+.rig__cross {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--rig-cross), var(--rig-cross)) 50% 50% / 100% 1px no-repeat,
+    linear-gradient(var(--rig-cross), var(--rig-cross)) 50% 50% / 1px 100% no-repeat;
+}
+
+.rig__label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums; /* the numbers count without jittering */
+  color: var(--rig);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1;
+  /* Sits over the lines: a backing in the page colour keeps it legible. */
+  padding: 1px 4px;
+  background: var(--bg);
+}
+
+/* ── The word ────────────────────────────────────────────────────────────────────────────────── */
+.hero__title {
+  margin: 0;
+}
+
+.hero__h,
+.hero__ello {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(96px, 21vw, 360px); /* "Hello" spans about half the screen */
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Trimmed to cap height → baseline, so each element's box is exactly what the rig measures. */
+.hero__h,
+.hero__ello-inner {
+  display: block;
+  text-box: trim-both cap alphabetic;
+}
+
+.hero__h {
+  transform-origin: 50% 50%;
+}
+
+/* Letter-spacing also trims the space after the last letter; give it back so the rig's right edge
+   clears the "o" instead of cutting into it. */
+.hero__ello-inner {
+  padding-inline-end: 0.045em;
+}
+
+/*
+ * "ello" is uncovered by a sliding window (positions set per frame from JS): the box clips with
+ * overflow and slides left by the hidden amount while the text inside slides right by the same, so
+ * the text stays put and the window's edge sweeps across. Both are GPU layers, so it's compositing
+ * only — animating a clip would repaint the text every frame. The vertical padding gives the l's
+ * tops and the round letters' overshoot room inside the window.
+ */
+.hero__ello {
+  overflow: hidden;
+  padding: 0.25em 0;
+  will-change: transform;
+}
+
+.hero__ello-inner {
+  will-change: transform;
+  transform: translateX(100%); /* fully hidden until the first frame is laid out */
+}
+
+/*
+ * ── The introduction ────────────────────────────────────────────────────────────────────────────
+ * "I’m" and "Faheem": the same type as "Hello", placed and scaled from JS (origin top-left).
+ */
+.hero__word {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(96px, 21vw, 360px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  white-space: nowrap;
+  text-box: trim-both cap alphabetic;
+  padding-inline-end: 0.045em;
+  transform-origin: 0 0;
+  opacity: 0;
+}
+
+/* A word's own rig: short lines, sized from JS and faded at their ends with a mask. Not rendered
+   until its word falls (no layer, no running animation while unused). */
+.rig__local {
+  display: none;
+  z-index: 0;
+}
+
+/* The bendable top/bottom line: short pieces, each its own window onto the strip, free to move. */
+.rig__bend {
+  display: none; /* only while a landing bends the line */
+  overflow: visible;
+}
+
+.rig__seg {
+  position: absolute;
+  top: 0;
+  height: var(--rig-thick);
+  overflow: hidden;
+  will-change: transform;
+}
+
+.rig__seg .rig__track {
+  position: relative;
+}
+
+/*
+ * The figure beside the name: a Hairline line drawing (@lucasmarkes/hairline), drawn in the page's
+ * colours so it reads as part of the rig. Its width is set from JS; it's placed and scaled by
+ * transform like the words. It answers the pointer, so it takes pointer events.
+ */
+.hero__figure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  transform-origin: 0 0;
+  opacity: 0;
+  z-index: 1;
+  pointer-events: auto;
+  --hairline-plate: var(--bg); /* plates are filled: they must match the page exactly */
+  --hairline-hi: var(--ink);
+  --hairline-edge: #2c2c2e;
+  --hairline-mid: #6f6e6b;
+  --hairline-lo: #b4b2ac;
+  --hairline-stroke: 1;
+}
+
+/*
+ * The figure's contact shadow: a soft patch on the floor under the laptop's base, behind the
+ * drawing (its plates are filled, so only the edges of the shadow show around it).
+ */
+.hero__figure-shadow {
+  position: absolute;
+  left: 10%;
+  top: 68%;
+  width: 72%;
+  height: 28%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(10 10 11 / 0.3), rgb(10 10 11 / 0.16) 70%, transparent);
+  transform: rotate(-8deg); /* lies along the base's long diagonal */
+  filter: blur(5px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.hero__figure > :not(.hero__figure-shadow) {
+  position: relative;
+}
+
+/*
+ * The spec sheets: engineering tags stacked above and below the name, in the site's type.
+ * Placed from JS off the final rig box. Once the introduction is done, each line wipes in left to
+ * right (like it's being typed out), one after another.
+ */
+.hero__meta {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px; /* between groups */
+  padding-left: 10px; /* clear of the rig's left line */
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.hero__meta-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.hero__meta-line {
+  clip-path: inset(0 100% 0 0);
+  opacity: 0.4;
+}
+
+.hero__meta.is-on .hero__meta-line {
+  clip-path: inset(0 0 0 0);
+  opacity: 0.78;
+  transition:
+    clip-path 520ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 520ms ease;
+  transition-delay: calc(var(--i) * 60ms);
+}
+
+/* The lower sheet follows the upper one. */
+.hero__meta--bottom.is-on .hero__meta-line {
+  transition-delay: calc(200ms + var(--i) * 60ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__meta.is-on .hero__meta-line {
+    transition: none;
+  }
+}
+
+/*
+ * The laptop's drawing (lib/laptopFigure.js): Hairline's styles. Plates are filled with the page
+ * colour and painted back to front; strokes stay one pixel at any size.
+ */
+.hero__figure,
+.hero__dive {
+  --hairline-plate: var(--bg);
+  --hairline-hi: var(--ink);
+  --hairline-edge: #2c2c2e;
+  --hairline-mid: #6f6e6b;
+  --hairline-lo: #b4b2ac;
+  --hairline-stroke: 1;
+}
+
+.laptop-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.laptop-svg :is(path, circle) {
+  fill: var(--hairline-plate);
+  stroke: var(--hairline-mid);
+  stroke-width: var(--hairline-stroke);
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* The word on the laptop's screen as the lid opens (Hero.jsx: SCREEN_WORD). */
+.laptop-svg .hero__screen-word text {
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--ink);
+  stroke: none;
+}
+
+.laptop-svg .nf {
+  fill: none;
+}
+
+.laptop-svg .sil {
+  stroke: var(--hairline-edge);
+}
+
+.laptop-svg .hi {
+  stroke: var(--hairline-hi);
+}
+
+.laptop-svg .lo {
+  stroke: var(--hairline-lo);
+}
+
+.laptop-svg .dot {
+  stroke: none;
+  fill: var(--hairline-hi);
+}
+
+.laptop-svg .dot.off {
+  fill: var(--hairline-lo);
+}
+
+/* The landing: everything but the laptop, faded back together as the dive starts. */
+.hero__scene {
+  position: static;
+}
+
+/* On the dark: a white laptop. It comes out of the flip as the exact inverse of its light self
+   (.is-dark: what the circle showed, so the swap is invisible), then (.is-white, a frame later) its
+   body fills in off-white, its lines going to soft greys on it. */
+.hero.is-dark :is(.hero__figure, .hero__dive) {
+  --hairline-edge: #afada4;
+  --hairline-mid: #6c6b67;
+  --hairline-lo: #272726;
+}
+
+.hero.is-dark.is-white :is(.hero__figure, .hero__dive) {
+  --hairline-plate: #f3f1ec;
+  --hairline-hi: #d6d3cc;
+  --hairline-edge: #d6d3cc;
+  --hairline-mid: #8f8c86;
+  --hairline-lo: #bab7b0;
+}
+
+.hero.is-dark .laptop-svg :is(path, circle) {
+  transition:
+    stroke 0.7s ease,
+    fill 0.9s ease;
+}
+
+/* …and its screen comes on: lit a cool white, its light spilling out past the laptop. */
+.hero.is-dark.is-white .laptop-svg .disp {
+  fill: #e4ebff;
+  stroke: #c3cdf0;
+  filter: drop-shadow(0 0 12px rgb(170 192 255 / 0.85));
+}
+
+/* As the lid opens for About, the screen is black (as it always was): "About" shows on it in white,
+   and it fills the view as About's dark. No blur (a full-screen drop-shadow is heavy). */
+.hero.is-dark.is-white .hero__dive .disp {
+  fill: #0a0a0b;
+  stroke: var(--hairline-mid);
+  filter: none;
+}
+
+/* On the dark, the shadow is what the flip makes of it: a soft pool of light under the laptop. */
+.hero.is-dark .hero__figure-shadow {
+  background: radial-gradient(closest-side, rgb(219 217 210 / 0.12), rgb(219 217 210 / 0.06) 70%, transparent);
+}
+
+/* The laptop through the dive: the whole screen, drawn in its pixels. */
+.hero__dive {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  z-index: 2;
+  pointer-events: none;
+}
