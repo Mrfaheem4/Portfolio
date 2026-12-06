@@ -133,8 +133,8 @@ export default function Work() {
     const card = e.target.closest?.('[data-swap-index]')
     const on = Boolean(
       card?.hasAttribute('data-front') &&
-        PROJECTS[Number(card.dataset.swapIndex)]?.link.href &&
-        e.target.closest('.work__card-media'),
+      PROJECTS[Number(card.dataset.swapIndex)]?.link.href &&
+      e.target.closest('.work__card-media'),
     )
     el.classList.toggle('is-on', on)
   }
@@ -254,7 +254,12 @@ export default function Work() {
                         <>
                           {/* the screenshot whole, on a blurred, dimmed copy of itself filling the rest */}
                           <img className="work__card-fill" src={p.image} alt="" aria-hidden="true" draggable={false} />
-                          <img className="work__card-shot" src={p.image} alt={`${p.name}, screenshot`} draggable={false} />
+                          <img
+                            className="work__card-shot"
+                            src={p.image}
+                            alt={`${p.name}, screenshot`}
+                            draggable={false}
+                          />
                         </>
                       ) : (
                         <ProjectArt name={p.art} />

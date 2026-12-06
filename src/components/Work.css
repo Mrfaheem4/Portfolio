@@ -812,6 +812,38 @@ a.work__link:active {
   fill: #c4324f;
 }
 
+/* more ("and many more"): outlined cards fanning back behind a front one */
+.art__ghost,
+.art__front {
+  fill: #0e0e10;
+  stroke: #f3f1ec;
+  stroke-width: 5;
+}
+
+.art__ghost.is-far {
+  stroke-dasharray: 14 12;
+}
+
+.art__more {
+  fill: #f3f1ec;
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: 64px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.art__more-dot {
+  fill: #c4324f;
+}
+
+.art__spec {
+  fill: rgb(243 241 236 / 0.42);
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
 @media (max-width: 820px) {
   .work__body {
     grid-template-columns: minmax(0, 1fr);

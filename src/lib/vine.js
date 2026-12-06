@@ -5,8 +5,24 @@
 
 // Stalks: cubic Béziers [p0, c1, c2, p3]; `at` is when each draws (as parts of the growth, 0 → 1).
 const STALKS = [
-  { pts: [[-2, -26], [46, -50], [108, -48], [166, -34]], at: [0, 0.38] }, // along the top
-  { pts: [[-28, -4], [-50, 32], [-48, 76], [-32, 118]], at: [0.04, 0.4] }, // down the side
+  {
+    pts: [
+      [-2, -26],
+      [46, -50],
+      [108, -48],
+      [166, -34],
+    ],
+    at: [0, 0.38],
+  }, // along the top
+  {
+    pts: [
+      [-28, -4],
+      [-50, 32],
+      [-48, 76],
+      [-32, 118],
+    ],
+    at: [0.04, 0.4],
+  }, // down the side
 ]
 // The top stalk ends in a curl.
 const CURL = { d: 'M166 -34C192 -28 206 -50 192 -60C180 -68 168 -54 180 -48', at: [0.34, 0.5] }
@@ -63,7 +79,10 @@ export const VINE = {
   ],
   // Each leaf opens as its stalk's tip passes it.
   leaves: LEAVES.map(({ s, t, turn, len, bud }) => {
-    const { pts, at: [a, b] } = STALKS[s]
+    const {
+      pts,
+      at: [a, b],
+    } = STALKS[s]
     const [x, y] = at(pts, t)
     const start = a + (b - a) * t + 0.03
     return { x: r1(x), y: r1(y), rot: r1(slope(pts, t) + turn), len, bud, at: [start, start + 0.16] }

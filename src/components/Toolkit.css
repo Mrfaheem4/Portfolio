@@ -35,8 +35,9 @@
   z-index: 1;
 }
 
-/* At the turn's edge-on, on the same frame: the page a warm off-white, the panels gone, the edges barely
-   shaded. (The grain is kept as it is, already drawn: a new one there would cost a frame.) */
+/* At the turn's edge-on, on the same frame: the page a warm off-white, the panels gone. Flat, no
+   vignette, so the Workflow below it (the same off-white) meets it without a seam. (The grain is kept
+   as it is, already drawn: a new one there would cost a frame.) */
 .tk.is-light .tk__pin {
   background: #ebe6dc;
 }
@@ -46,9 +47,7 @@
 }
 
 .tk.is-light .tk__pin::after {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse 85% 80% at 50% 50%, transparent 60%, rgb(60 40 30 / 0.07));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 /* ── The panels: the two black halves of the view, over Work's picture, under the sign ──────── */
@@ -185,6 +184,11 @@
 
 /* (the shapes' colours are set from Toolkit.jsx, a group's each) */
 
+/* Once the Workflow's ball has taken over from this one (the same place, the same frame). */
+.tk.is-handed .tk__spin {
+  visibility: hidden;
+}
+
 /* The frame: a hairline round the shape, sized to it (Toolkit.jsx: --fw/--fh, its share of the
    box), with brighter corners and two small labels: the shape's name, its size. */
 .tk__frame {
@@ -193,19 +197,21 @@
   width: calc(var(--s) * var(--fw, 0.88) + 28px);
   height: calc(var(--s) * var(--fh, 0.88) + 28px);
   margin: auto;
-  border: 1px solid rgb(11 11 11 / 0.14);
+  --keep: calc(1 - var(--out, 0)); /* going into the ball: the frame fades (Toolkit.jsx) */
+
+  border: 1px solid rgb(11 11 11 / calc(0.14 * var(--keep)));
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.01em;
   line-height: 1;
-  color: rgb(11 11 11 / 0.5);
+  color: rgb(11 11 11 / calc(0.5 * var(--keep)));
 }
 
 .tk__corner {
   position: absolute;
   width: 8px;
   height: 8px;
-  border: 0 solid rgb(11 11 11 / 0.7);
+  border: 0 solid rgb(11 11 11 / calc(0.7 * var(--keep)));
 }
 
 .tk__corner--tl {
@@ -281,15 +287,35 @@
 }
 
 .tk__tool {
+  --swipe: cubic-bezier(0.77, 0, 0.175, 1);
+
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
   column-gap: 16px;
   align-items: center;
-  padding: 13px 0;
+  margin-inline: -14px; /* the tile's room either side, so the text keeps its line */
+  padding: 13px 14px;
   border-bottom: 1px solid rgb(11 11 11 / 0.09);
   color: var(--dark);
   visibility: hidden;
   opacity: 0;
+  transition:
+    color 260ms ease,
+    border-color 260ms ease;
+}
+
+/* The tile behind a tool, pointed at: black, swiped in from the left (and back out the way it came). */
+.tk__tool::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 6px;
+  background: var(--dark);
+  clip-path: inset(0 100% 0 0 round 6px);
+  transition: clip-path 460ms var(--swipe);
 }
 
 .tk__tool img {
@@ -297,6 +323,9 @@
   width: 32px;
   height: 32px;
   object-fit: contain;
+  transition:
+    transform 460ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    filter 260ms ease;
 }
 
 .tk__tool-name {
@@ -315,6 +344,41 @@
 .tk__tool-use em {
   font-style: normal;
   color: var(--red);
+  transition: color 260ms ease;
+}
+
+.tk__tool-use {
+  transition: color 260ms ease;
+}
+
+/* Pointed at: on the black, everything the other way round (the off-white, the red lifted to a light
+   coral), except the logo, kept in its own colours and grown. A logo drawn in black is turned white
+   there, or the black would swallow it. */
+@media (hover: hover) and (pointer: fine) {
+  .tk__tool:hover {
+    color: #ebe6dc;
+    border-color: transparent;
+  }
+
+  .tk__tool:hover::before {
+    clip-path: inset(0 0 0 0 round 6px);
+  }
+
+  .tk__tool:hover .tk__tool-use {
+    color: rgb(235 230 220 / 0.62);
+  }
+
+  .tk__tool:hover .tk__tool-use em {
+    color: #ff8f7d;
+  }
+
+  .tk__tool:hover img {
+    transform: scale(1.5);
+  }
+
+  .tk__tool:hover img.is-dark {
+    filter: invert(1);
+  }
 }
 
 /* ── Narrow: the shape above, its tools under it, two to a row ─────────────────────────────── */

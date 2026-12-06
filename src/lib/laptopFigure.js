@@ -61,11 +61,19 @@ export function projector({ az, k, S, ox = 0, oy = 0 }) {
 // Hairline's own view, fitted into its 400 × 320 box exactly as the package does.
 export const REST_VIEW = (() => {
   const view = { az: 45, k: 0.5, S: 1.3, ox: 0, oy: 0 }
-  const pts = [[0, 0, 0], [W, 0, 0], [0, D, 0], [W, D, 0]]
+  const pts = [
+    [0, 0, 0],
+    [W, 0, 0],
+    [0, D, 0],
+    [W, D, 0],
+  ]
   for (const th of [LID_MIN, 90, LID_REST, 125])
     for (const u of [0, W]) for (const v of [0, D]) for (const w of [-T / 2, T / 2]) pts.push(lidAt(th)(u, v, w))
   const P = projector(view)
-  let a = 1e9, b = -1e9, c = 1e9, d = -1e9
+  let a = 1e9,
+    b = -1e9,
+    c = 1e9,
+    d = -1e9
   for (const p of pts) {
     const q = P(...p)
     a = Math.min(a, q[0])
@@ -89,7 +97,12 @@ export const TOUR = [150, 118, 150, 206, null]
 function rrect(u0, v0, u1, v1, r, n = 4) {
   r = Math.max(0, Math.min(r, (u1 - u0) / 2, (v1 - v0) / 2))
   const out = []
-  for (const [cu, cv, a0] of [[u1 - r, v1 - r, 0], [u0 + r, v1 - r, 90], [u0 + r, v0 + r, 180], [u1 - r, v0 + r, 270]])
+  for (const [cu, cv, a0] of [
+    [u1 - r, v1 - r, 0],
+    [u0 + r, v1 - r, 90],
+    [u0 + r, v0 + r, 180],
+    [u1 - r, v0 + r, 270],
+  ])
     for (let k = 0; k <= n; k++) {
       const a = rad(a0 + (90 * k) / n)
       const ca = Math.cos(a)
@@ -140,7 +153,10 @@ const prism = (P, front, ring, inner, z0, z1) => ({
   sil: poly(hull(ringAt(P, ring, z1).concat(ringAt(P, ring, z0)))),
   crease: inner ? open(ringAt(P, run(inner, front), z1)) : '',
 })
-const rings = (x0, y0, x1, y1, r, b) => [rrect(x0, y0, x1, y1, r), rrect(x0 + b, y0 + b, x1 - b, y1 - b, Math.max(0.3, r - b))]
+const rings = (x0, y0, x1, y1, r, b) => [
+  rrect(x0, y0, x1, y1, r),
+  rrect(x0 + b, y0 + b, x1 - b, y1 - b, Math.max(0.3, r - b)),
+]
 
 function keys() {
   const out = []
@@ -155,14 +171,24 @@ function keys() {
   const ones = (n) => Array(n).fill(1)
   row(KY, KU * 0.6, Array(14).fill(14.5 / 14))
   let y = KY + KU * 0.6
-  for (const w of [[...ones(13), 1.5], [1.5, ...ones(13)], [1.75, ...ones(11), 1.75], [2.25, ...ones(10), 2.25]]) {
+  for (const w of [
+    [...ones(13), 1.5],
+    [1.5, ...ones(13)],
+    [1.75, ...ones(11), 1.75],
+    [2.25, ...ones(10), 2.25],
+  ]) {
     row(y, KU, w)
     y += KU
   }
   row(y, KU, [1, 1, 1, 1.25, 5, 1.25, 1])
   const ax = x0 + 11.5 * KU
   const h = KU / 2
-  out.push([ax, y + h, ax + KU, y + KU], [ax + KU, y, ax + 2 * KU, y + h], [ax + KU, y + h, ax + 2 * KU, y + KU], [ax + 2 * KU, y + h, ax + 3 * KU, y + KU])
+  out.push(
+    [ax, y + h, ax + KU, y + KU],
+    [ax + KU, y, ax + 2 * KU, y + h],
+    [ax + KU, y + h, ax + 2 * KU, y + KU],
+    [ax + 2 * KU, y + h, ax + 3 * KU, y + KU],
+  )
   return { out, y1: y + KU, x0 }
 }
 const KB = keys()
@@ -212,7 +238,10 @@ export function createLaptop(svg) {
     // The base and the keyboard deck.
     put(base, prism(P, front, BR, BI, 0, HB))
     const top = (q) => poly(q.map((s) => P(s.u, s.v, HB)))
-    keyCaps.setAttribute('d', KB.out.map(([a, b, c, d]) => top(rrect(a + 0.5, b + 0.5, c - 0.5, d - 0.5, 1.1, 2))).join(''))
+    keyCaps.setAttribute(
+      'd',
+      KB.out.map(([a, b, c, d]) => top(rrect(a + 0.5, b + 0.5, c - 0.5, d - 0.5, 1.1, 2))).join(''),
+    )
     keyWell.setAttribute('d', top(rrect(KB.x0 - 1.6, KY - 1.6, W - KB.x0 + 1.6, KB.y1 + 1.6, 3, 4)))
     pad.setAttribute('d', top(rrect(W / 2 - 35, D - 45, W / 2 + 35, D - 5, 3.2, 4)))
 

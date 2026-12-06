@@ -28,8 +28,9 @@ import './Toolkit.css'
 const PLAY_AT = 0.08 // × the view past the takeover: the turn plays
 const SHAPES_AT = 0.7 // × the view past the takeover: the scroll starts turning the shapes
 const STEP = 0.9 // × the view of scroll per group
-const RUN = SHAPES_AT + STEP * (TOOL_GROUPS.length - 1) + 0.35 // × the view: how long it stays pinned
-const REVERSE_SPEED = 2.6 // going back up: the play, backwards, this much faster
+// …the last step: the shape shrinks into the ball the Workflow rolls on with (Workflow.jsx)
+const RUN = SHAPES_AT + STEP * TOOL_GROUPS.length + 0.35 // × the view: how long it stays pinned
+const LEAVE = 0.35 // s: going back up to Work, the view fades out (the turn is not played backwards)
 const CLICK = { rate: 0.86, volume: 0.09 }
 
 // The shapes, one per group (in order), drawn round 0,0 in a 200-wide box; `w`/`h` their size.
@@ -66,22 +67,32 @@ const SHAPES = [
   { name: 'flower', w: 180, h: 180, d: flower(82, 8, 10) },
 ]
 
-// The shapes' colours, one per group: the shape in its group's, its two copies in the next two.
-// `ink`: the group's name, written on it.
+// The shapes' colours, one per group: the shape in its group's, its two copies in the next two. The
+// page's own palette, nothing brighter: the script's deep red, a warm grey, charcoal, and ink (the
+// last group's, so the ball the Workflow takes on is ink: BALL_FILL). `ink`: the group's name,
+// written on it.
+export const BALL_FILL = '#0b0b0b'
 const COLORS = [
-  { fill: '#ff4a1c', ink: '#fff7f2' }, // vermilion
-  { fill: '#2340ff', ink: '#f2f4ff' }, // cobalt
-  { fill: '#ffb800', ink: '#1a1200' }, // saffron
-  { fill: '#0f7b5a', ink: '#effaf5' }, // green
+  { fill: '#6e0b14', ink: '#f3efe7' }, // the deep red ("kit")
+  { fill: '#a39e94', ink: '#0b0b0b' }, // warm grey
+  { fill: '#3d3b37', ink: '#f3efe7' }, // charcoal
+  { fill: BALL_FILL, ink: '#f3efe7' }, // ink
 ]
 const colorOf = (i) => COLORS[((i % COLORS.length) + COLORS.length) % COLORS.length].fill
 
-const LAG = 0.14 // each copy behind the one before it (the shapes' play: seconds, as it were)
+// Logos drawn in black: turned white on a tool's black tile (Toolkit.css), or they'd vanish there.
+const DARK_LOGOS = new Set(['github', 'nextjs', 'vercel', 'threejs', 'tailwindcss', 'antigravity'])
+
+const LAG = 0.17 // each copy behind the one before it (the shapes' play: seconds, as it were)
 const MORPH = 0.6 // one shape's change
 const CHANGE = MORPH + 2 * LAG + 0.02 // a group's change, the last copy home included
 const SPAN = CHANGE + 0.4 // a group's stretch of the play: its change, then a hold on it
 const changeAt = (i) => i * SPAN - CHANGE // when group i's change begins (it rests from i * SPAN)
 const clamp01 = (v) => Math.min(1, Math.max(0, v))
+// The ball: the shapes, round and small, this wide (px; Workflow.jsx's ball is the same).
+export const BALL = 40
+const BALL_AT = changeAt(SHAPES.length) // the way into the ball begins
+const BALL_D = SHAPES[0].d
 
 export default function Toolkit({ onSettle }) {
   const rootRef = useRef(null)
@@ -184,17 +195,32 @@ export default function Toolkit({ onSettle }) {
       el.style.visibility = a > 0.001 ? 'visible' : 'hidden'
       el.style.transform = a >= 0.999 ? '' : `translate${axis}(${((1 - a) * 10 * dir).toFixed(2)}px)`
     }
+    // The ball: each shape's own share of the way down to it (the copies a beat behind), and the
+    // rest (the name, the tools, the frame, the heading) gone by the time it's round.
+    let figW = 0
+    const drawBall = (t) => {
+      if (!figW) figW = root.querySelector('.tk__figure').offsetWidth || 1
+      const end = BALL / (figW * 0.88)
+      layers.forEach(({ svg }, c) => {
+        const k = gsap.parseEase('power3.inOut')(clamp01((t - BALL_AT - c * LAG) / MORPH))
+        gsap.set(svg, { scale: 1 + (end - 1) * k })
+      })
+    }
     const drawCopy = (t) => {
+      const out = clamp01((t - BALL_AT) / 0.35)
       names.forEach((el, i) => {
         const { a, dir } = showing(t, i)
-        put(el, a, dir, 'Y')
+        put(el, a * (1 - out), dir, 'Y')
       })
       lists.forEach((ul, i) =>
         [...ul.children].forEach((li, j) => {
           const { a, dir } = showing(t, i, j * 0.03)
-          put(li, a, dir, 'X')
+          put(li, a * (1 - clamp01((t - BALL_AT - j * 0.03) / 0.3)), dir, 'X')
         }),
       )
+      stage.style.setProperty('--out', out.toFixed(3))
+      title.style.opacity = out > 0 ? (1 - out).toFixed(3) : ''
+      drawBall(t)
       let k = 0 // the frame's name: the group whose change is past its middle
       while (k < SHAPES.length - 1 && t >= changeAt(k + 1) + MORPH / 2) k++
       if (frameName.textContent !== SHAPES[k].name) frameName.textContent = SHAPES[k].name
@@ -229,17 +255,61 @@ export default function Toolkit({ onSettle }) {
       .addLabel('stage', '<0.35')
       .set(stage, { autoAlpha: 1 }, 'stage')
       .fromTo(frame, { autoAlpha: 0, scale: 0.7 }, { autoAlpha: 1, scale: 1, duration: 0.8, ease: 'expo.out' }, 'stage')
-      .fromTo(spin, { scale: 0, rotation: -120 }, { scale: 1, rotation: 0, duration: 0.9, ease: 'expo.out' }, 'stage+=0.05')
-      .fromTo(namesWrap, { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 'stage+=0.45')
-      .fromTo(listsWrap, { autoAlpha: 0, x: 12 }, { autoAlpha: 1, x: 0, duration: 0.5, ease: 'power3.out' }, 'stage+=0.5')
+      .fromTo(
+        spin,
+        { scale: 0, rotation: -120 },
+        { scale: 1, rotation: 0, duration: 0.9, ease: 'expo.out' },
+        'stage+=0.05',
+      )
+      .fromTo(
+        namesWrap,
+        { autoAlpha: 0, y: 10 },
+        { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power3.out' },
+        'stage+=0.45',
+      )
+      .fromTo(
+        listsWrap,
+        { autoAlpha: 0, x: 12 },
+        { autoAlpha: 1, x: 0, duration: 0.5, ease: 'power3.out' },
+        'stage+=0.5',
+      )
 
     if (import.meta.env.DEV) window.__toolkitTimeline = tl
+    const pinEl = root.querySelector('.tk__pin')
+    let fading = null
 
     const trigger = ScrollTrigger.create({
       trigger: root,
       start: () => `top+=${window.innerHeight * PLAY_AT} top`,
-      onEnter: () => (reduced ? tl.progress(1) : tl.timeScale(1).play()),
-      onLeaveBack: () => (reduced ? tl.progress(0) : tl.timeScale(REVERSE_SPEED).reverse()),
+      onEnter: () => {
+        // (back down while it was fading out: from the start again)
+        if (fading) {
+          fading.kill()
+          fading = null
+          gsap.set(pinEl, { clearProps: 'opacity,visibility' })
+          tl.progress(0)
+        }
+        if (reduced) tl.progress(1)
+        else tl.timeScale(1).play()
+      },
+      // Back up to Work: not the turn backwards, just a short fade out of the whole view, then set
+      // back to its start out of sight (to play afresh the next time down).
+      onLeaveBack: () => {
+        if (reduced) return tl.progress(0)
+        tl.pause()
+        fading?.kill()
+        fading = gsap.to(pinEl, {
+          autoAlpha: 0,
+          duration: LEAVE,
+          ease: 'power2.out',
+          onComplete: () => {
+            fading = null
+            tl.progress(0)
+            gsap.set(pinEl, { clearProps: 'opacity,visibility' })
+            hideIfDone()
+          },
+        })
+      },
       onRefresh: () => {
         // A new size: the heading's place again (the play kept where it is; not re-recorded,
         // which would take its starts from wherever it had got to).
@@ -267,6 +337,14 @@ export default function Toolkit({ onSettle }) {
       )
       morph.to(box, { w: s.w, h: s.h, duration: MORPH, onUpdate: drawFrame }, at).addLabel(`g${i}`, i * SPAN)
     }
+    // …and into the ball: round again, a last half turn (the size is drawBall's, from the time)
+    layers.forEach(({ svg, path }, c) =>
+      morph
+        .to(path, { morphSVG: BALL_D, duration: MORPH }, BALL_AT + c * LAG)
+        .to(svg, { rotation: SHAPES.length * 180, duration: MORPH }, BALL_AT + c * LAG),
+    )
+    // (then a beat round, so it's settled before the Workflow takes it on, however the scrub lags)
+    morph.addLabel('ball', SHAPES.length * SPAN).set({}, {}, SHAPES.length * SPAN + 0.45)
     if (import.meta.env.DEV) window.__toolkitMorph = morph
 
     // Settling on a group once the scroll stops between two: a short glide there (Lenis, as About's
@@ -278,13 +356,17 @@ export default function Toolkit({ onSettle }) {
       end: 'bottom bottom',
       animation: morph,
       scrub: reduced ? true : 0.6,
+      onRefresh: () => {
+        figW = 0
+        drawBall(morph.time())
+      },
       onUpdate: (self) => {
         clearTimeout(settle)
         if (reduced || !onSettle) return
         settle = setTimeout(() => {
           const t = self.progress * morph.duration()
           const k = Math.round(t / SPAN)
-          if (self.progress <= 0 || self.progress >= 1 || Math.abs(t - k * SPAN) < 0.02) return
+          if (self.progress <= 0 || k >= SHAPES.length || Math.abs(t - k * SPAN) < 0.02) return
           onSettle(self.start + ((k * SPAN) / morph.duration()) * (self.end - self.start))
         }, 160)
       },
@@ -295,7 +377,7 @@ export default function Toolkit({ onSettle }) {
     // Work's picture), so a quick scroll up never cuts it away mid-turn.
     let above = true
     const hideIfDone = () => {
-      if (above && tl.progress() === 0) root.classList.remove('is-here')
+      if (above && tl.progress() === 0 && !fading) root.classList.remove('is-here')
     }
     tl.eventCallback('onReverseComplete', hideIfDone)
     const here = ScrollTrigger.create({
@@ -316,6 +398,7 @@ export default function Toolkit({ onSettle }) {
       shapes.kill()
       clearTimeout(settle)
       here.kill()
+      fading?.kill()
       // undo every style the plays left (so a reload of this code in dev starts from nothing)
       morph.revert()
       tl.revert()
@@ -373,7 +456,12 @@ export default function Toolkit({ onSettle }) {
               <ul key={g.name} className="tk__list" aria-label={g.name}>
                 {g.tools.map((t) => (
                   <li key={t.key} className="tk__tool">
-                    <img src={t.src} alt="" draggable={false} />
+                    <img
+                      src={t.src}
+                      alt=""
+                      draggable={false}
+                      className={DARK_LOGOS.has(t.key) ? 'is-dark' : undefined}
+                    />
                     <span className="tk__tool-name">{t.name}</span>
                     <span className="tk__tool-use">
                       {t.use}

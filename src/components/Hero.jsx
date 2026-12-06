@@ -4,7 +4,19 @@ import { createRatchet, ratchetVoice, ratchetLock, RATCHET_NOTCHES, RATCHET_MIN_
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { HERO_RUN, stageState } from '../lib/stage.js'
 import { createSwoosh, SWOOSH_PEAK } from '../lib/swooshSound.js'
-import { createLaptop, projector, lidForPointer, onScreen, REST_VIEW, BOX, TOUR, LID_REST, W, D, SCREEN } from '../lib/laptopFigure.js'
+import {
+  createLaptop,
+  projector,
+  lidForPointer,
+  onScreen,
+  REST_VIEW,
+  BOX,
+  TOUR,
+  LID_REST,
+  W,
+  D,
+  SCREEN,
+} from '../lib/laptopFigure.js'
 import './Hero.css'
 
 /*
@@ -70,17 +82,18 @@ const TRAIL_GOLD = '#e8b730'
 const TRAIL_GOLD_UNDER_FLIP = '#1544c7'
 const H_INK = '#f3f1ec' // the H's colour before the flip (the bitmap is only shown until it settles)
 
-
 // ── The introduction: "I’m" and "Faheem" drop into the rig (seconds) ────────────────────────────
-const BEAT = 0.5 // one even rhythm: "Hello" lands → "I’m" lands this far after
+// One even beat for all four landings: "Hello", "I’m", "Faheem" and the laptop, each this long after
+// the one before.
+const BEAT = 0.75
 const ROOM = 0.55 // the view pulls back so the whole row fits
 const DROP = 0.38 // a fall, accelerating (DROP_AT + DROP = BEAT)
 const DROP_AT = BEAT - DROP // "I’m" starts falling this long after "Hello" lands…
 const MERGE = 0.45 // the landed word's rig merges into the main one
-const RISE_AT = 0.45 // after "I’m" lands (its sag settled), "Hello I’m" rises to the top-left…
+const RISE_AT = 0.1 // after "I’m" lands, "Hello I’m" rises to the top-left…
 const RISE = 0.9 // …over this long, shrinking, as the view settles on the final framing
-const BUILD_AT = 0.15 // after the rise starts, the main rig grows to take in the line "Faheem" lands on
-const BUILD_MERGE = 0.8 // the main rig grows to take in "Faheem" as it comes in
+const BUILD_AT = 0 // as the rise starts, the main rig grows to take in the line "Faheem" lands on
+const BUILD_MERGE = 0.6 // (done just before it lands)
 const SAG_DEPTH = 0.12 // how far the bottom line sags on impact, × the box height
 const SAG_SPREAD = 0.85 // width of the sag, × the landing word's width
 const TOP_FLEX = 0.3 // the top line flexes with it, this much
@@ -127,7 +140,10 @@ const SCREEN_WORD_IN = [0.25, 0.75] // of the lid's rise
 const SCREEN_WORD_OUT = [0.5, 0.92] // of the way into the screen
 // The spec sheets above and below the name: short engineering tags, in groups (blank line between).
 const META_TOP = [['01', 'SOFTWARE_ENGINEER', 'FULL_STACK', 'TYPE_SAFE'], ['CLEAN_ARCHITECTURE']]
-const META_BOTTOM = [['SCALABLE_SYSTEMS', 'INTERFACE_ENGINEERING', 'PERFORMANCE_FIRST'], ['BUILD', 'TEST', 'DEPLOY', '02']]
+const META_BOTTOM = [
+  ['SCALABLE_SYSTEMS', 'INTERFACE_ENGINEERING', 'PERFORMANCE_FIRST'],
+  ['BUILD', 'TEST', 'DEPLOY', '02'],
+]
 const META_GAP = 22 // px between a sheet and the rig's line
 // Their glitch: now and then a few characters of one tag scramble, then decode back.
 const SCRAMBLE_EVERY = [700, 2000] // ms between glitches (random in this range)
@@ -138,7 +154,9 @@ const SCRAMBLE_PAIR = 0.35 // chance a second tag glitches at the same time
 const SCRAMBLE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+=/<>[]{}'
 // "Faheem" drops onto the big line under "Hello I’m", the heaviest landing.
 const FA_TEXT = 'Faheem'
-const FA_AT = 0.5 // s after the rise starts: once "Hello I’m" has mostly cleared the line
+// s after the rise starts that it begins to fall: so it lands on the beat (BEAT after "I’m"), by when
+// "Hello I’m" has mostly cleared the line
+const FA_AT = BEAT - RISE_AT - DROP
 const FA_HIT = 1.2 // its sag, × "I’m"'s
 const clamp01 = (v) => Math.min(1, Math.max(0, v))
 // The figure (a Hairline line drawing) lands last, beside the name, on the same beat.
@@ -223,7 +241,22 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
 
     // The introduction's values: the pull-back, each word's fall / landing sag / merge, and the final
     // layout. Sags go 0 → 1 → a little negative → 0.
-    const p2 = { on: false, room: 0, final: 0, dropIm: 0, sagIm: 0, mergeIm: 0, mergeFa: 0, place: 0, dropFig: 0, sagFig: 0, mergeFig: 0, dropFa: 0, sagFa: 0, dark: 0 }
+    const p2 = {
+      on: false,
+      room: 0,
+      final: 0,
+      dropIm: 0,
+      sagIm: 0,
+      mergeIm: 0,
+      mergeFa: 0,
+      place: 0,
+      dropFig: 0,
+      sagFig: 0,
+      mergeFig: 0,
+      dropFa: 0,
+      sagFa: 0,
+      dark: 0,
+    }
     let world = null // the introduction's layout (see measureWorld)
 
     // Lines that only exist while needed (display: none otherwise — no layer).
@@ -352,8 +385,14 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       const word = (el, text, x, fin) => {
         const inkW = inkOf(text, font)
         return {
-          el, x, fin, w: el.offsetWidth,
-          asc: inkW.ascent, desc: inkW.descent, t: yb - inkW.ascent, b: yb + inkW.descent,
+          el,
+          x,
+          fin,
+          w: el.offsetWidth,
+          asc: inkW.ascent,
+          desc: inkW.descent,
+          t: yb - inkW.ascent,
+          b: yb + inkW.descent,
         }
       }
       const imW = wordEls.im.offsetWidth
@@ -381,14 +420,24 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       const inkW = frameW * (1 - FIG_INK.l - FIG_INK.r)
       const figL = text.r + hH * FIG_GAP
       const fig = {
-        l: figL, r: figL + inkW, t: text.b - inkH, b: text.b, w: inkW,
-        frameX: figL - frameW * FIG_INK.l, frameY: text.b - inkH - frameH * FIG_INK.t,
+        l: figL,
+        r: figL + inkW,
+        t: text.b - inkH,
+        b: text.b,
+        w: inkW,
+        frameX: figL - frameW * FIG_INK.l,
+        frameY: text.b - inkH - frameH * FIG_INK.t,
       }
       figEl.style.width = `${frameW}px`
       const fin = { l: text.l, r: fig.r, t: Math.min(text.t, fig.t), b: text.b }
 
       // Frame a box in the view (never enlarging past full size).
-      const area = { l: (vw * (1 - FIT_W)) / 2, r: (vw * (1 + FIT_W)) / 2, t: vh * FIT_TOP, b: vh * (1 - FIT_TOP) - vh * 0.06 }
+      const area = {
+        l: (vw * (1 - FIT_W)) / 2,
+        r: (vw * (1 + FIT_W)) / 2,
+        t: vh * FIT_TOP,
+        b: vh * (1 - FIT_TOP) - vh * 0.06,
+      }
       const fit = (b) => ({
         k: Math.min(1, (area.r - area.l) / (b.r - b.l), (area.b - area.t) / (b.b - b.t)),
         x: (b.l + b.r) / 2,
@@ -423,7 +472,18 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       const figFall = ((fig.frameY - c3.y) * c3.k + c3.sy + frameH * c3.k + inkH * c3.k * LOCAL_OVERHANG + 40) / c3.k
 
       world = {
-        yb, line1Base, hello, helloFin, im, fa, row, space, fall, segW, fig, figFall,
+        yb,
+        line1Base,
+        hello,
+        helloFin,
+        im,
+        fa,
+        row,
+        space,
+        fall,
+        segW,
+        fig,
+        figFall,
         c0: { k: 1, x: cx, y: cy, sx: cx, sy: cy },
         c2,
         c3,
@@ -485,7 +545,8 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       if (darkAim) put(darken, 'transform', `translate(${darkAim.x}px, ${darkAim.y}px) scale(${p2.dark * darkAim.k})`)
       if (root.classList.contains('is-dark') !== p2.dark >= 1) {
         root.classList.toggle('is-dark')
-        if (p2.dark >= 1) requestAnimationFrame(() => root.classList.toggle('is-white', root.classList.contains('is-dark')))
+        if (p2.dark >= 1)
+          requestAnimationFrame(() => root.classList.toggle('is-white', root.classList.contains('is-dark')))
         else root.classList.remove('is-white')
       }
 
@@ -518,20 +579,27 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       for (const line of [top, bottom]) put(line, 'clipPath', hidden ? `inset(0 ${hidden}% 0 ${hidden}%)` : 'none')
       for (const line of [left, right]) put(line, 'clipPath', hidden ? `inset(${hidden}% 0 ${hidden}% 0)` : 'none')
       // Solid along the box, fading out from its corners to the screen's edges.
-      const fade = (dir, a, b) => `linear-gradient(${dir}, transparent, #000 ${Math.round(a)}px, #000 ${Math.round(b)}px, transparent)`
+      const fade = (dir, a, b) =>
+        `linear-gradient(${dir}, transparent, #000 ${Math.round(a)}px, #000 ${Math.round(b)}px, transparent)`
       const fadeX = fade('to right', box.l, box.r)
       const fadeY = fade('to bottom', box.t, box.b)
       for (const el of [top, bottom, bend.top, bend.bottom]) put(el, 'maskImage', fadeX)
       for (const el of [left, right]) put(el, 'maskImage', fadeY)
       // Its corners' crosses.
-      ;[[box.l, box.t], [box.r, box.t], [box.l, box.b], [box.r, box.b]].forEach(([x, y], i) =>
-        put(crosses[i], 'transform', `translate(${Math.round(x)}px, ${Math.round(y)}px)`),
-      )
+      ;[
+        [box.l, box.t],
+        [box.r, box.t],
+        [box.l, box.b],
+        [box.r, box.b],
+      ].forEach(([x, y], i) => put(crosses[i], 'transform', `translate(${Math.round(x)}px, ${Math.round(y)}px)`))
 
       // While a landing sags the top/bottom lines, their bendable copies stand in: each piece follows
       // the curve (moved to the chord between its ends and turned to its slope).
       const bending = impacts.some((i) => Math.abs(i.a) > 0.05)
-      for (const [key, line, y, flex] of [['top', top, box.t, TOP_FLEX], ['bottom', bottom, box.b, 1]]) {
+      for (const [key, line, y, flex] of [
+        ['top', top, box.t, TOP_FLEX],
+        ['bottom', bottom, box.b, 1],
+      ]) {
         put(line, 'visibility', bending ? 'hidden' : 'visible')
         showStrips(bend[key], bending)
         if (!bending) continue
@@ -541,14 +609,22 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
         bendSegs[key].forEach((seg, i) => {
           const ya = depth(i * segW)
           const yz = depth((i + 1) * segW)
-          put(seg, 'transform', `translateY(${((ya + yz) / 2).toFixed(2)}px) rotate(${Math.atan2(yz - ya, segW).toFixed(4)}rad)`)
+          put(
+            seg,
+            'transform',
+            `translateY(${((ya + yz) / 2).toFixed(2)}px) rotate(${Math.atan2(yz - ya, segW).toFixed(4)}rad)`,
+          )
         })
       }
       // Width above the top line, by the right edge; height beside the left line, centred.
       putText(labelW, `${Math.round(box.r - box.l)}px`)
       put(labelW, 'transform', `translate(${box.r}px, ${box.t}px) translate(-100%, calc(-100% - ${LABEL_GAP}px))`)
       putText(labelH, `${Math.round(box.b - box.t)}px`)
-      put(labelH, 'transform', `translate(${box.l}px, ${(box.t + box.b) / 2}px) translate(calc(-100% - ${LABEL_GAP}px), -50%)`)
+      put(
+        labelH,
+        'transform',
+        `translate(${box.l}px, ${(box.t + box.b) / 2}px) translate(calc(-100% - ${LABEL_GAP}px), -50%)`,
+      )
     }
 
     // A landing thing's own rig (lb: its box on screen): a box, the lines running past it and fading
@@ -702,7 +778,17 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
     const startIntro = () => {
       if (reduced) {
         Object.assign(p2, {
-          on: true, room: 1, final: 1, dropIm: 1, mergeIm: 1, mergeFa: 1, place: 1, dropFig: 1, mergeFig: 1, dropFa: 1, dark: 1,
+          on: true,
+          room: 1,
+          final: 1,
+          dropIm: 1,
+          mergeIm: 1,
+          mergeFa: 1,
+          place: 1,
+          dropFig: 1,
+          mergeFig: 1,
+          dropFa: 1,
+          dark: 1,
         })
         render()
         introDone()
@@ -984,7 +1070,13 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
       // The landing's view, in screen px (the still figure's box: Hairline's 400 × 320 view).
       const fr = lapSvg.getBoundingClientRect()
       const u = fr.width / BOX.w
-      const rest = { az: 45, k: 0.5, S: REST_VIEW.S * u, ox: fr.left - rr.left + REST_VIEW.ox * u, oy: fr.top - rr.top + REST_VIEW.oy * u }
+      const rest = {
+        az: 45,
+        k: 0.5,
+        S: REST_VIEW.S * u,
+        ox: fr.left - rr.left + REST_VIEW.ox * u,
+        oy: fr.top - rr.top + REST_VIEW.oy * u,
+      }
       // Facing us: about 0.42 of the width (and room for the open lid); then the screen fills the height.
       const Smid = Math.min((vw * 0.42) / W, (vh * 0.5) / 132)
       // The screen covers the viewport: whichever of its sides needs more.
@@ -1120,7 +1212,8 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
             const prev = lastP
             lastP = p
             if (auto) return
-            if (!reduced && prev < LID_OPEN && p >= LID_OPEN) autoDive()
+            // (not when the page jumped clean past the hero, from the menu: it's simply done)
+            if (!reduced && prev < LID_OPEN && p >= LID_OPEN && p < 1) autoDive()
             else renderDive(p)
           },
           onRefresh: (self) => {
@@ -1279,54 +1372,60 @@ export default function Hero({ play = true, onIntroDone, onHold }) {
   return (
     <section ref={rootRef} className="hero" aria-label="Introduction">
       <div ref={sceneRef} className="hero__scene">
-      {metaSheet(META_TOP, metaTopRef, 'top')}
-      {metaSheet(META_BOTTOM, metaBottomRef, 'bottom')}
-      {line('top', 'h')}
-      {line('bottom', 'h')}
-      {line('left', 'v')}
-      {line('right', 'v')}
-      {bendLine('top')}
-      {bendLine('bottom')}
-      {[...WORDS, 'fig'].map((word) => SIDES.map((side) => localLine(word, side)))}
-      <span ref={labelWRef} className="rig__label" style={{ opacity: 0 }} aria-hidden="true" />
-      <span ref={labelHRef} className="rig__label" style={{ opacity: 0 }} aria-hidden="true" />
-      {[0, 1, 2, 3].map((i) => (
-        <span key={i} ref={(el) => (crossRefs.current[i] = el)} className="rig__cross" style={{ opacity: 0 }} aria-hidden="true" />
-      ))}
-      {/* The H's gold trail: pre-rendered copies (gold + under-the-flip), moved by render(). */}
-      {TRAIL.map((_, i) => (
-        <div
-          key={i}
-          ref={(el) => {
-            if (el) trailRefs.current[i] = { el, gold: el.children[0], flip: el.children[1] }
-          }}
-          className="hero__trail"
-          aria-hidden="true"
-        >
-          <canvas />
-          <canvas style={{ opacity: 0 }} />
-        </div>
-      ))}
-      {/* The moving H while it animates (a bitmap); the real text H below takes over when it settles. */}
-      <canvas ref={glyphRef} className="hero__glyph" aria-hidden="true" />
-      {/* Split into "H" + "ello" for the animation; read as one word. */}
-      <h1 className="hero__title" aria-label="Hello, I’m Faheem">
-        <span ref={hRef} className="hero__h" style={{ opacity: 0 }} aria-hidden="true">
-          H
-        </span>
-        <span ref={elloRef} className="hero__ello" aria-hidden="true">
-          <span ref={elloInnerRef} className="hero__ello-inner">
-            ello
+        {metaSheet(META_TOP, metaTopRef, 'top')}
+        {metaSheet(META_BOTTOM, metaBottomRef, 'bottom')}
+        {line('top', 'h')}
+        {line('bottom', 'h')}
+        {line('left', 'v')}
+        {line('right', 'v')}
+        {bendLine('top')}
+        {bendLine('bottom')}
+        {[...WORDS, 'fig'].map((word) => SIDES.map((side) => localLine(word, side)))}
+        <span ref={labelWRef} className="rig__label" style={{ opacity: 0 }} aria-hidden="true" />
+        <span ref={labelHRef} className="rig__label" style={{ opacity: 0 }} aria-hidden="true" />
+        {[0, 1, 2, 3].map((i) => (
+          <span
+            key={i}
+            ref={(el) => (crossRefs.current[i] = el)}
+            className="rig__cross"
+            style={{ opacity: 0 }}
+            aria-hidden="true"
+          />
+        ))}
+        {/* The H's gold trail: pre-rendered copies (gold + under-the-flip), moved by render(). */}
+        {TRAIL.map((_, i) => (
+          <div
+            key={i}
+            ref={(el) => {
+              if (el) trailRefs.current[i] = { el, gold: el.children[0], flip: el.children[1] }
+            }}
+            className="hero__trail"
+            aria-hidden="true"
+          >
+            <canvas />
+            <canvas style={{ opacity: 0 }} />
+          </div>
+        ))}
+        {/* The moving H while it animates (a bitmap); the real text H below takes over when it settles. */}
+        <canvas ref={glyphRef} className="hero__glyph" aria-hidden="true" />
+        {/* Split into "H" + "ello" for the animation; read as one word. */}
+        <h1 className="hero__title" aria-label="Hello, I’m Faheem">
+          <span ref={hRef} className="hero__h" style={{ opacity: 0 }} aria-hidden="true">
+            H
           </span>
-        </span>
-        <span ref={imRef} className="hero__word" aria-hidden="true">
-          I’m
-        </span>
-        <span ref={faRef} className="hero__word" aria-hidden="true">
-          {FA_TEXT}
-        </span>
-      </h1>
-      <div ref={invertRef} className="hero__invert" aria-hidden="true" />
+          <span ref={elloRef} className="hero__ello" aria-hidden="true">
+            <span ref={elloInnerRef} className="hero__ello-inner">
+              ello
+            </span>
+          </span>
+          <span ref={imRef} className="hero__word" aria-hidden="true">
+            I’m
+          </span>
+          <span ref={faRef} className="hero__word" aria-hidden="true">
+            {FA_TEXT}
+          </span>
+        </h1>
+        <div ref={invertRef} className="hero__invert" aria-hidden="true" />
       </div>
       {/* The figure that lands beside the name (a Hairline line drawing; it answers the pointer). */}
       <div ref={figRef} className="hero__figure">

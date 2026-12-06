@@ -87,4 +87,16 @@ export const PROJECTS = [
     image: incandescent,
     link: { label: 'Visit site', href: 'https://incandescent-mu.vercel.app' },
   },
+  // Not a project: the last card, saying these aren't all of it.
+  {
+    name: 'And many more',
+    fx: 'track',
+    tag: 'Experiments · coursework · side projects',
+    lines: [
+      "Smaller builds, uni work and ideas still in progress that didn't make this list.",
+      'The rest lives on GitHub, and keeps growing.',
+    ],
+    art: 'more',
+    link: { label: 'See them on GitHub', href: 'https://github.com/Mrfaheem4?tab=repositories' },
+  },
 ]

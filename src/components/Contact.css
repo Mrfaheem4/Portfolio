@@ -1,0 +1,307 @@
+/* Contact (Contact.jsx): the end of the line, rendered inside the Workflow (its ink and grain, its
+   line drawn behind these words as behind the stops'); the ball lands in the socket on the left. */
+.ct {
+  --ink: #f3efe7;
+  --soft: rgb(243 239 231 / 0.66);
+  --faint: rgb(243 239 231 / 0.42);
+
+  position: relative;
+  z-index: 1; /* over the Workflow's line */
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  /* the heading well down in the view as the ball lands, and all of it within one view */
+  padding: clamp(96px, 22svh, 240px) 0 clamp(20px, 3vw, 36px);
+  pointer-events: auto; /* (the Workflow takes none) */
+  color: var(--ink);
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* the heading on the right (as the Workflow's), the ways to reach me low on the left, side by side (so
+   it all fits in one view, however short) */
+.ct__grid {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 4vw;
+}
+
+.ct__head {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.ct__title {
+  margin: 0;
+  font-size: clamp(56px, min(11vw, 19svh), 200px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+
+.ct__ch {
+  display: inline-block;
+  visibility: hidden; /* until it pops in (Contact.jsx) */
+}
+
+.ct__script {
+  margin-left: 0.04em;
+  font-family: 'Great Vibes', cursive;
+  font-size: 1.32em;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.ct__lede {
+  max-width: 30ch;
+  margin: 0.9em 0 0;
+  font-size: clamp(17px, 1.6vw, 24px);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--soft);
+}
+
+.ct__w {
+  display: inline-block;
+  visibility: hidden;
+}
+
+/* spec tags, as the hero's and the Workflow's */
+.ct__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: min(2.4em, 4svh);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+}
+
+.ct__meta::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin-bottom: 4px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat;
+  opacity: 0.5;
+}
+
+.ct__meta-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.ct__meta-line {
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+/* ── The ways to reach me, beside the socket the ball lands in ──────────────────────────────── */
+.ct__reach {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(18px, 2.4vw, 36px);
+}
+
+/* the socket: a ring the ball's size (BALL, Toolkit.jsx), level with the first link's icon */
+.ct__end {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-top: calc((var(--tile) - 40px) / 2);
+  border: 2px dashed rgb(243 239 231 / 0.3);
+  border-radius: 50%;
+}
+
+.ct__links {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 1.8vw, 24px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ct__reach {
+  --tile: clamp(52px, 4.6vw, 68px);
+}
+
+.ct__link {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 1.4vw, 22px);
+  color: inherit;
+  text-decoration: none;
+  visibility: hidden; /* until it comes in (Contact.jsx) */
+}
+
+.ct__tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tile);
+  height: var(--tile);
+  border-radius: 26%;
+  background: rgb(243 239 231 / 0.08);
+  transition:
+    background-color 420ms ease,
+    transform 300ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.ct__tile svg {
+  width: 62%;
+  height: 62%;
+  overflow: visible;
+  opacity: 0.38;
+  transition: opacity 420ms ease;
+}
+
+.ct__label {
+  display: flex;
+  flex-direction: column;
+}
+
+.ct__name {
+  position: relative;
+  width: max-content;
+  font-size: clamp(28px, 3.2vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: rgb(243 239 231 / 0.34);
+  transition: color 420ms ease;
+}
+
+/* hover: a dashed rule draws in under the name (the nav's) */
+.ct__name::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 16px);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.ct__sub {
+  margin-top: 0.5em;
+  font-size: clamp(14px, 1.1vw, 17px);
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.ct__arrow {
+  align-self: flex-start;
+  font-size: clamp(18px, 1.6vw, 26px);
+  font-weight: 600;
+  color: var(--faint);
+  transition:
+    transform 260ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 260ms ease;
+}
+
+/* the ball's landed: the icons light up and the names come up to full (as the Workflow's stops) */
+.ct.is-arrived .ct__tile {
+  background: #ebe6dc;
+}
+
+.ct.is-arrived .ct__tile svg {
+  opacity: 1;
+}
+
+.ct.is-arrived .ct__name {
+  color: var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ct__link:hover .ct__name {
+    color: var(--ink);
+  }
+
+  .ct__link:hover .ct__name::after {
+    transform: scaleX(1);
+  }
+
+  .ct__link:hover .ct__tile {
+    transform: scale(1.06);
+  }
+
+  .ct__link:hover .ct__arrow {
+    color: var(--ink);
+    transform: translate(3px, -3px);
+  }
+}
+
+.ct__link:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 6px;
+  border-radius: 6px;
+}
+
+.ct__link:focus-visible .ct__name::after {
+  transform: scaleX(1);
+}
+
+.ct__foot {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: min(8svh, 64px);
+  padding-top: 18px;
+  border-top: 1px solid rgb(243 239 231 / 0.12);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--faint);
+}
+
+@media (max-width: 760px) {
+  .ct {
+    padding-top: 20svh;
+  }
+
+  .ct__grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    row-gap: 10svh;
+  }
+
+  .ct__head {
+    grid-column: 1;
+  }
+
+  .ct__reach {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: center;
+  }
+
+  .ct__meta {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct__tile,
+  .ct__name,
+  .ct__name::after,
+  .ct__arrow {
+    transition: none;
+  }
+}

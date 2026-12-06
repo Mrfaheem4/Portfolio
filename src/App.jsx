@@ -3,38 +3,30 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
+import Begin from './components/Begin.jsx'
 import Loader from './components/Loader.jsx'
 import Hero from './components/Hero.jsx'
 import Nav from './components/Nav.jsx'
 import About from './components/About.jsx'
 import Work from './components/Work.jsx'
 import Toolkit from './components/Toolkit.jsx'
+import Workflow from './components/Workflow.jsx'
+import Contact from './components/Contact.jsx'
 import { HERO_RUN, ABOUT_RUN, OUTRO_RUN } from './lib/stage.js'
 import { createAboutOutro } from './lib/aboutOutro.js'
-
-const SEEN_KEY = 'loader-seen'
-
-// The loader shows once per session. Add ?loader to the URL to force it while reviewing.
-function shouldShowLoader() {
-  if (new URLSearchParams(window.location.search).has('loader')) return true
-  try {
-    return sessionStorage.getItem(SEEN_KEY) !== '1'
-  } catch {
-    return true
-  }
-}
-
-function markSeen() {
-  try {
-    sessionStorage.setItem(SEEN_KEY, '1')
-  } catch {
-    /* storage blocked — fine, it just shows again */
-  }
-}
+import { preloadSite } from './lib/preload.js'
 
 export default function App() {
-  const [loading, setLoading] = useState(shouldShowLoader)
-  const [run, setRun] = useState(0) // bumps to replay (dev only)
+  // The loader on every load: it waits for the page's files (lib/preload.js), never less than its own
+  // run (Loader.jsx).
+  const [loading, setLoading] = useState(true)
+  // Before it, "Begin": the visitor's first click, so the browser lets the page be heard from the start.
+  const [begun, setBegun] = useState(false)
+  const handleBegin = useCallback(() => setBegun(true), [])
+  // the page's files start arriving at once, behind "Begin" (the loader then mostly just counts)
+  useEffect(() => {
+    preloadSite()
+  }, [])
   const [navOn, setNavOn] = useState(false) // the nav comes in once the landing's introduction is done
   const handleIntroDone = useCallback(() => setNavOn(true), [])
 
@@ -75,9 +67,12 @@ export default function App() {
     navOnRef.current = navOn
   }, [navOn])
   const holds = useRef(0)
+  const jumping = useRef(false) // a jump from the menu: no hold or settle may pull the page back
+  const jumpTimer = useRef(0)
   const holdScroll = useCallback((on, y) => {
     const lenis = lenisRef.current
     if (!lenis) return
+    if (jumping.current && on) return
     if (on) {
       holds.current += 1
       lenis.stop()
@@ -93,9 +88,63 @@ export default function App() {
   // input takes over from it.
   const settleScroll = useCallback((y) => {
     const lenis = lenisRef.current
-    if (!lenis || holds.current || lenis.isStopped) return
+    if (!lenis || holds.current || lenis.isStopped || jumping.current) return
     const far = Math.abs(y - lenis.scroll) / window.innerHeight
     lenis.scrollTo(y, { duration: Math.min(0.9, 0.45 + far * 0.6), easing: (t) => 1 - (1 - t) ** 3 })
+  }, [])
+
+  // The menu (Nav.jsx): the page holds still while it's open; picking a section jumps there at once
+  // (under the menu's cover, so nothing is seen flying past).
+  const where = useCallback((key) => {
+    const lenis = lenisRef.current
+    const y0 = lenis ? lenis.scroll : window.scrollY
+    const top = (sel) => {
+      const el = document.querySelector(sel)
+      return el ? el.getBoundingClientRect().top + y0 : null
+    }
+    const vh = window.innerHeight
+    const max = document.documentElement.scrollHeight - vh
+    const at = {
+      home: 0,
+      about: top('#about'),
+      work: top('#work'),
+      toolkit: (top('.tk') ?? 0) + vh * 0.1, // just past where its turn plays (Toolkit's PLAY_AT)
+      workflow: (top('.wf') ?? 0) + vh, // where its ink starts: its title, the ink filling the view
+      contact: max, // the very end: the ball landed
+    }[key]
+    return Math.max(0, Math.min(max, at ?? 0))
+  }, [])
+  const goTo = useCallback(
+    (key) => {
+      const lenis = lenisRef.current
+      if (!lenis) return
+      jumping.current = true
+      lenis.scrollTo(where(key), { immediate: true, force: true })
+      ScrollTrigger.update()
+      // (long enough to outlast the sections' settle-onto-a-stop timers, which the jump set off)
+      clearTimeout(jumpTimer.current)
+      jumpTimer.current = setTimeout(() => {
+        jumping.current = false
+      }, 900)
+    },
+    [where],
+  )
+  // which section the page is at: the last whose place is above the middle of the view
+  const locate = useCallback(() => {
+    const y = (lenisRef.current?.scroll ?? window.scrollY) + window.innerHeight * 0.5
+    const keys = ['home', 'about', 'work', 'toolkit', 'workflow', 'contact']
+    let k = 'home'
+    keys.forEach((key) => {
+      if (where(key) <= y) k = key
+    })
+    if (lenisRef.current && lenisRef.current.scroll >= where('contact') - 2) k = 'contact'
+    return k
+  }, [where])
+  const menuOpen = useCallback((on) => {
+    const lenis = lenisRef.current
+    if (!lenis) return
+    if (on) lenis.stop()
+    else if (!holds.current && navOnRef.current) lenis.start()
   }, [])
 
   // About → Work: About turns out to be a card, and slips behind Work's (lib/aboutOutro.js).
@@ -114,19 +163,20 @@ export default function App() {
       card: outroCardRef.current,
       dim: outroDimRef.current,
       work: document.querySelector('.work'),
+      hold: holdScroll,
     })
-  }, [])
+  }, [holdScroll])
 
   const handleDone = useCallback(() => {
-    markSeen()
     setLoading(false)
   }, [])
 
   return (
     <>
-      {loading && <Loader key={`loader-${run}`} onDone={handleDone} />}
+      {!begun && <Begin onBegin={handleBegin} />}
+      {begun && loading && <Loader onDone={handleDone} />}
 
-      <Nav show={navOn} />
+      <Nav show={navOn} onGo={goTo} onOpen={menuOpen} locate={locate} />
 
       <main>
         {/* Sits underneath the loader from the start (same background as the loader's end), and
@@ -135,7 +185,7 @@ export default function App() {
             its screen, and About takes over there (#about, at its first line). */}
         <div ref={stageRef} className="stage" style={{ height: `${(1 + HERO_RUN + ABOUT_RUN + OUTRO_RUN) * 100}svh` }}>
           <div ref={stagePinRef} className="stage__pin">
-            <Hero key={`hero-${run}`} play={!loading} onIntroDone={handleIntroDone} onHold={holdScroll} />
+            <Hero play={!loading} onIntroDone={handleIntroDone} onHold={holdScroll} />
             {/* For the way out to Work: Work's background, and the card About turns out to be. */}
             <div ref={backdropRef} className="work-backdrop" aria-hidden="true" />
             <div ref={outroCardRef} className="outro-card" aria-hidden="true">
@@ -153,33 +203,10 @@ export default function App() {
         </div>
         <Work />
         <Toolkit onSettle={settleScroll} />
+        <Workflow onSettle={settleScroll}>
+          <Contact />
+        </Workflow>
       </main>
-
-      {import.meta.env.DEV && !loading && (
-        <div className="fixed bottom-4 right-4 z-50 flex gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => {
-              setNavOn(false)
-              setRun((r) => r + 1)
-            }}
-            className="cursor-pointer rounded-full bg-black/80 px-3 py-1.5 text-white/80 hover:text-white"
-          >
-            Replay hero
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setNavOn(false)
-              setRun((r) => r + 1)
-              setLoading(true)
-            }}
-            className="cursor-pointer rounded-full bg-black/80 px-3 py-1.5 text-white/80 hover:text-white"
-          >
-            Replay loader
-          </button>
-        </div>
-      )}
     </>
   )
 }

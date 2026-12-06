@@ -69,7 +69,8 @@ const SIGN_NOD = [0.72, 1] // the "see the work" nod
 // and back; with the answer a little of the vine grows on its top-left corner.
 const HEAD_PLANT = 0.0125 // the vine's scale on the heading, × its type size (px)
 
-const SAY = 'A software engineer to be (BS Software Engineering, NUST, class of 2028, based in Islamabad), in love with dynamic sites and gorgeous pages that mesmerize the eye. What do I think? Software is meant to be beautiful.'
+const SAY =
+  'A software engineer to be (BS Software Engineering, NUST, class of 2028, based in Islamabad), in love with dynamic sites and gorgeous pages that mesmerize the eye. What do I think? Software is meant to be beautiful.'
 
 // The switch to the dark grid plays on its own clock once About is reached (and back, all of it,
 // on leaving): TP holds its parts, as parts of the transition (0 -> 1).
@@ -171,7 +172,8 @@ const EYE_AT = LINES.findIndex((l) => l.includes(EYE))
 const ASK_AT = LINES.findIndex((l) => l.includes(ASK))
 // Settling: when the scroll comes to rest part-way between lines, it glides on to the nearest line's
 // resting place (fully in, before it starts to leave), so a line is never left half in.
-const SETTLE_IDLE = 140 // ms without scrolling before it counts as at rest
+const SETTLE_IDLE = 200 // ms without scrolling before it counts as at rest
+const SETTLE_ON = 0.25 // of the way to the next line (in the scroll's direction) that settles on it, not back
 const STOPS = T.slots.map(([, inTo, outFrom], i) => {
   if (i === T.slots.length - 1) return (inTo + 1) / 2 // the last line stays: past its vine's start
   const from = i === ASK_AT ? T.ask[1] : inTo // the question's rest is with its mark in
@@ -346,7 +348,11 @@ export default function About({ onHold, onSettle }) {
       .to(pupils, { x: 9, y: 2, duration: 0.28, ease: 'power2.inOut' }, '+=0.3')
       .to(pupils, { x: 0, y: 0, duration: 0.3, ease: 'power3.out' }, '+=0.45') // at us
       .addLabel('start', '+=0.18')
-      .to(whites, { scaleX: 1.05, scaleY: 1.12, transformOrigin: '50% 50%', duration: 0.18, ease: 'back.out(3)' }, 'start')
+      .to(
+        whites,
+        { scaleX: 1.05, scaleY: 1.12, transformOrigin: '50% 50%', duration: 0.18, ease: 'back.out(3)' },
+        'start',
+      )
       .to(pupils, { scale: 0.6, transformOrigin: '50% 50%', duration: 0.18, ease: 'back.out(3)' }, 'start')
       .to(eye, { y: -3, duration: 0.12, ease: 'power2.out', yoyo: true, repeat: 1 }, 'start')
     let looked = false
@@ -385,7 +391,17 @@ export default function About({ onHold, onSettle }) {
         keys.push([T.slots[i - 1][2], frameW[i - 1]], [T.slots[i][0] + FIT, to])
         if (i === ASK_AT) keys.push([T.ask[0], askFrameW], [T.ask[1], frameW[i]])
       }
-      geo = { vw, vh, a, b: fh * 0.8, fh, fs, keys, askW: askW * k, headFs: parseFloat(getComputedStyle(head).fontSize) }
+      geo = {
+        vw,
+        vh,
+        a,
+        b: fh * 0.8,
+        fh,
+        fs,
+        keys,
+        askW: askW * k,
+        headFs: parseFloat(getComputedStyle(head).fontSize),
+      }
     }
     const widthAt = (q) => {
       const { keys } = geo
@@ -881,7 +897,12 @@ export default function About({ onHold, onSettle }) {
         linesPath.setAttribute('d', d)
         const k = 6
         let x2 = ''
-        for (const [x, y] of [[fx0, fy0], [fx1, fy0], [fx0, fy1], [fx1, fy1]]) {
+        for (const [x, y] of [
+          [fx0, fy0],
+          [fx1, fy0],
+          [fx0, fy1],
+          [fx1, fy1],
+        ]) {
           x2 += `M${x - k} ${y}H${x + k}M${x} ${y - k}V${y + k}`
         }
         crossPath.setAttribute('d', x2)
@@ -965,18 +986,38 @@ export default function About({ onHold, onSettle }) {
     })
     // Settling onto a line (see STOPS): once the scroll has been still a moment, and not while a
     // finger is still on the screen, a hold is on, or the dive is playing.
+    // It goes the way the scroll was going: on to the next line once a little way towards it, else
+    // back to the one just left; and never when on the way out of About (above its first line going
+    // up, or past its last), so leaving is never pulled back.
     let settleTimer = 0
     let touching = false
+    let dir = 0
+    let scrollWas = window.scrollY
     const settle = () => {
       if (touching || holding || stageState.diving) return
       const q = trigger.progress
-      if (q <= HOLD_AT + 0.01 || q >= STOPS[STOPS.length - 1]) return
-      const stop = STOPS.reduce((a, b) => (Math.abs(b - q) < Math.abs(a - q) ? b : a))
+      const last = STOPS.length - 1
+      if (q <= HOLD_AT + 0.01 || q >= STOPS[last] || trigger.progress >= 1) return
+      let stop
+      if (q < STOPS[0]) {
+        if (dir < 0) return
+        stop = STOPS[0]
+      } else {
+        let i = 0
+        while (i < last - 1 && q >= STOPS[i + 1]) i++
+        const a = STOPS[i]
+        const b = STOPS[i + 1]
+        const f = (q - a) / (b - a)
+        stop = dir < 0 ? (f < 1 - SETTLE_ON ? a : b) : f > SETTLE_ON ? b : a
+      }
       const y = trigger.start + stop * (trigger.end - trigger.start)
       if (Math.abs(y - window.scrollY) < 2) return
       onSettleRef.current?.(y)
     }
     const onScroll = () => {
+      const y = window.scrollY
+      if (y !== scrollWas) dir = Math.sign(y - scrollWas)
+      scrollWas = y
       clearTimeout(settleTimer)
       settleTimer = setTimeout(settle, SETTLE_IDLE)
     }

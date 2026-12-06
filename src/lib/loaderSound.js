@@ -58,17 +58,21 @@ const downloads = Object.fromEntries(
 
 const silent = { cue() {}, reconcile: () => null, schedule() {}, close() {} }
 
-export function createLoaderSound() {
+// The audio, opened ahead: called in the "Begin" click (Begin.jsx), so the context is made and
+// started inside the visitor's gesture, and the clips decode while the button goes. The loader then
+// takes it (createLoaderSound) with its clock already running steadily.
+let primed = null
+export function primeLoaderSound() {
+  if (primed) return primed
   const Ctx = window.AudioContext || window.webkitAudioContext
-  if (!Ctx) return silent
-
+  if (!Ctx) return null
   let ctx
   try {
-    ctx = new Ctx()
+    ctx = new Ctx({ latencyHint: 'interactive' })
   } catch {
-    return silent
+    return null
   }
-
+  ctx.resume().catch(() => {})
   const buffers = {}
   for (const [name, download] of Object.entries(downloads)) {
     download
@@ -79,6 +83,15 @@ export function createLoaderSound() {
       })
       .catch(() => {})
   }
+  primed = { ctx, buffers }
+  return primed
+}
+
+export function createLoaderSound() {
+  const audio = primeLoaderSound()
+  if (!audio) return silent
+  clearTimeout(audio.closing) // (taken again straight after a close: React's dev double mount)
+  const { ctx, buffers } = audio
 
   // Browsers block audio until the visitor interacts with the page. Try now (allowed for returning
   // visitors on some browsers), and again on the first click/key/touch during the loader.
@@ -89,8 +102,11 @@ export function createLoaderSound() {
 
   // Map a performance.now() moment to the audio-context time that will be *heard* at that moment.
   const heardAt = (perfTime) => {
+    // (only once the output clock has really started: a fresh context reports zeros, or a stale
+    // pair, for its first moments, which would put a sound in the wrong place)
     const ts = ctx.getOutputTimestamp?.()
-    if (ts && ts.performanceTime > 0) return ts.contextTime + (perfTime - ts.performanceTime) / 1000
+    if (ts && ts.performanceTime > 0 && ts.contextTime > 0)
+      return ts.contextTime + (perfTime - ts.performanceTime) / 1000
     const latency = ctx.outputLatency || ctx.baseLatency || 0
     return ctx.currentTime - latency + (perfTime - performance.now()) / 1000
   }
@@ -178,7 +194,13 @@ export function createLoaderSound() {
 
     close() {
       events.forEach((e) => window.removeEventListener(e, unlock))
-      ctx.close().catch(() => {})
+      // (only what hasn't started: a tail still sounding plays out)
+      cues.forEach((cue) => cue.state === 'scheduled' && cue.start > ctx.currentTime && unschedule(cue))
+      // closed a moment later, unless the loader takes it straight back
+      audio.closing = setTimeout(() => {
+        if (primed === audio) primed = null
+        ctx.close().catch(() => {})
+      }, 1000)
     },
   }
 }

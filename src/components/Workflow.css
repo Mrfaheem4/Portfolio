@@ -1,0 +1,386 @@
+/* Workflow (Workflow.jsx). Pulled up over the Toolkit's last view, see-through there (its ball takes
+   over from the Toolkit's on the same spot), then ink, off-white and grain from there on: the colour
+   stays in the Toolkit. */
+.wf {
+  --lw: 28px; /* the line's weight */
+  --blend: 72svh; /* the Toolkit's off-white turning into the ink (BLEND, Workflow.jsx) */
+
+  position: relative;
+  z-index: 4; /* over the Toolkit */
+  margin-top: -100svh;
+  padding: 100svh clamp(20px, 6vw, 96px) 0; /* (Contact, inside it, ends the page) */
+  --ink: #f3efe7;
+  --soft: rgb(243 239 231 / 0.66);
+  --faint: rgb(243 239 231 / 0.42);
+
+  /* see-through over the Toolkit, then its off-white carrying on, turning into the ink: a long
+     smootherstep (flat at both ends, so neither shows as an edge), mixed in oklab (no muddy greys). Starting a hair early, under the Toolkit's edge,
+     so no sliver of the page behind can show between the two. Workflow.jsx turns the line and the
+     ball from ink to white halfway through the turn. */
+  background: linear-gradient(
+    to bottom,
+    transparent calc(100svh - 3px),
+    #ebe6dc calc(100svh - 3px),
+    color-mix(in oklab, #0b0b0b 0.5%, #ebe6dc) calc(100svh + var(--blend) * 0.083),
+    color-mix(in oklab, #0b0b0b 3.5%, #ebe6dc) calc(100svh + var(--blend) * 0.167),
+    color-mix(in oklab, #0b0b0b 10.4%, #ebe6dc) calc(100svh + var(--blend) * 0.25),
+    color-mix(in oklab, #0b0b0b 21%, #ebe6dc) calc(100svh + var(--blend) * 0.333),
+    color-mix(in oklab, #0b0b0b 34.7%, #ebe6dc) calc(100svh + var(--blend) * 0.417),
+    color-mix(in oklab, #0b0b0b 50%, #ebe6dc) calc(100svh + var(--blend) * 0.5),
+    color-mix(in oklab, #0b0b0b 65.3%, #ebe6dc) calc(100svh + var(--blend) * 0.583),
+    color-mix(in oklab, #0b0b0b 79%, #ebe6dc) calc(100svh + var(--blend) * 0.667),
+    color-mix(in oklab, #0b0b0b 89.6%, #ebe6dc) calc(100svh + var(--blend) * 0.75),
+    color-mix(in oklab, #0b0b0b 96.5%, #ebe6dc) calc(100svh + var(--blend) * 0.833),
+    color-mix(in oklab, #0b0b0b 99.5%, #ebe6dc) calc(100svh + var(--blend) * 0.917),
+    color-mix(in oklab, #0b0b0b 100%, #ebe6dc) calc(100svh + var(--blend) * 1)
+  );
+  color: var(--ink);
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  pointer-events: none; /* the see-through part lets the Toolkit be pointed at */
+}
+
+.wf::before {
+  content: '';
+  position: absolute;
+  inset: 100svh 0 0;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.wf__intro {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-top: calc(var(--blend) * 0.6 + 10svh); /* (on the deep end of the turn) */
+  text-align: right;
+  pointer-events: auto;
+}
+
+.wf__title {
+  margin: 0;
+  font-size: clamp(56px, 9vw, 160px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+
+/* "work", in the script (as the Toolkit's "kit") */
+.wf__script {
+  margin-left: 0.04em;
+  font-family: 'Great Vibes', cursive;
+  font-size: 1.32em;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.wf__lede {
+  max-width: 34ch;
+  margin: 0.9em 0 0;
+  font-size: clamp(17px, 1.6vw, 24px);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--soft);
+}
+
+/* ── The line: drawn behind the ball, a faint stretch of the way ahead ─────────────────────── */
+.wf__lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0; /* sized in px from Workflow.jsx */
+  overflow: visible;
+  visibility: hidden;
+}
+
+.wf__lines path {
+  fill: none;
+  stroke-width: var(--lw);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* their colour by where they are: the Toolkit's over its page, white on the ink (gradients in
+   Workflow.jsx) */
+.wf__lead {
+  stroke: url(#wf-lead);
+}
+
+.wf__seg {
+  stroke: url(#wf-line);
+}
+
+.wf.is-on .wf__lines {
+  visibility: visible;
+}
+
+/* ── The stops: big words, the icon between them, the note under ───────────────────────────── */
+.wf__stops {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wf__stop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 92svh;
+}
+
+.wf__stop--r {
+  align-items: flex-end;
+  text-align: right;
+}
+
+/* The words and the icon in a row; the note under, on the side of the icon away from where the line
+   goes down through it (under the second word on the left, under the first on the right). */
+.wf__card {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+}
+
+.wf__head {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 0.14em;
+  margin: 0;
+  font-size: clamp(30px, 8.4vw, 148px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.92;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.wf__word {
+  display: inline-flex;
+}
+
+/* the second word held back until the ball gets there */
+.wf__word--b {
+  color: rgb(243 239 231 / 0.34);
+  transition: color 420ms ease;
+}
+
+.wf__stop.is-hit .wf__word--b {
+  color: var(--ink);
+}
+
+.wf__ch {
+  display: inline-block;
+  visibility: hidden; /* until it pops in (Workflow.jsx) */
+}
+
+.wf__tile {
+  flex: none;
+  width: 1.06em;
+  height: 1.06em;
+  margin-inline: 0.04em;
+  visibility: hidden;
+}
+
+.wf__tile-in {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 26%;
+  background: rgb(243 239 231 / 0.08);
+  transition: background-color 420ms ease;
+}
+
+.wf__stop.is-hit .wf__tile-in {
+  background: #ebe6dc;
+}
+
+.wf__tile svg {
+  width: 72%;
+  height: 72%;
+  overflow: visible;
+  opacity: 0.38;
+  transition: opacity 420ms ease;
+}
+
+.wf__stop.is-hit .wf__tile svg {
+  opacity: 1;
+}
+
+.wf__note {
+  grid-column: 3;
+  justify-self: start;
+  width: max-content;
+  max-width: 30ch;
+  margin-top: 0.9em;
+  pointer-events: auto;
+}
+
+.wf__stop--r .wf__note {
+  grid-column: 1;
+  justify-self: end;
+}
+
+.wf__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0.9em 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+}
+
+.wf__stop--r .wf__tags {
+  justify-content: flex-end;
+}
+
+.wf__line {
+  margin: 0;
+  font-size: clamp(16px, 1.45vw, 22px);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--soft);
+  pointer-events: auto;
+}
+
+.wf__w {
+  display: inline-block;
+  visibility: hidden;
+}
+
+/* ── The spec tags (as the hero's): small, by each stop on the side away from its words ─────── */
+.wf__meta {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 12px; /* between groups */
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+/* a small cross over each sheet, as the hero rig's corners */
+.wf__meta::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin-bottom: 4px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat;
+  opacity: 0.5;
+}
+
+.wf__meta-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.wf__meta-line {
+  visibility: hidden; /* until it wipes in (Workflow.jsx) */
+  white-space: nowrap;
+}
+
+.wf__meta--r,
+.wf__meta--l {
+  top: var(--meta-top);
+}
+
+.wf__meta--r {
+  right: var(--meta-inset);
+  align-items: flex-end;
+  text-align: right;
+}
+
+.wf__meta--l {
+  left: var(--meta-inset);
+  align-items: flex-start;
+}
+
+.wf__meta--intro {
+  left: 0;
+  top: calc(var(--blend) * 0.6 + 10svh + 14px);
+  align-items: flex-start;
+  text-align: left;
+}
+
+/* ── The ball ───────────────────────────────────────────────────────────────────────────────── */
+.wf__ball {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 40px; /* BALL (Toolkit.jsx) */
+  height: 40px;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.wf.is-on .wf__ball {
+  visibility: visible;
+}
+
+.wf__dot,
+.wf__ring,
+.wf__pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+/* an ink edge round the ball, so the white still reads over a lit (off-white) icon */
+.wf__dot {
+  box-shadow: 0 0 0 3px #0b0b0b;
+}
+
+.wf__ring {
+  border: 2px solid transparent;
+  opacity: 0;
+}
+
+/* the pulse at a stop: wide soft rings (Workflow.jsx) */
+.wf__pulse {
+  border: 1.5px solid transparent;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+@media (max-width: 760px) {
+  .wf {
+    --lw: 18px;
+  }
+
+  .wf__stop {
+    min-height: 78svh;
+  }
+
+  .wf__head {
+    font-size: 7.6vw;
+  }
+
+  .wf__note {
+    max-width: 20ch;
+  }
+
+  .wf__tags {
+    font-size: 12px;
+  }
+
+  .wf__meta {
+    display: none;
+  }
+}

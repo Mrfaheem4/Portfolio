@@ -3,8 +3,9 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { HERO_RUN, ABOUT_RUN, OUTRO_RUN } from './stage.js'
 
 /*
- * About → Work: it was a card all along. Past About's last line the stage stays pinned a while longer
- * (OUTRO_RUN), and through it, on the scroll (back up plays it backwards):
+ * About → Work: it was a card all along. Past About's last line it plays on its own (not on the
+ * scroll): the scroll is held a moment while it does, then let go at Work. Back up, above that
+ * point, it plays backwards (quicker, and without holding anything):
  *
  *   1. About pulls back into a card: the whole view shrinks to where Work's front card sits, and the
  *      card around it shows (its tile, its "About" name bar, as Work's cards have).
@@ -15,8 +16,8 @@ import { HERO_RUN, ABOUT_RUN, OUTRO_RUN } from './stage.js'
  * background drawn instead by the stage's .work-backdrop, under About: so the card is really behind
  * Work's cards. At the end Work's own background takes over (the same picture) and the stage hides.
  *
- * Nothing holds or moves the scroll: each frame is set from where it is. About only ever moves on
- * the GPU (transform, opacity); the card around it is a small element of its own.
+ * About only ever moves on the GPU (transform, opacity); the card around it is a small element of its
+ * own.
  */
 
 const PAD = 6 // px: the card's tile round the picture (as Work.css .work__card)
@@ -36,6 +37,8 @@ const BACK_DIM = 0.55
 const DECK_FROM = [0.34, 0.22] // Work's cards come in from this far right and below (× the view)
 const DECK_SOLID = 0.1 // …solid this soon into their way in (see-through, they'd show the About card through them)
 const RISE = 14 // px: the text rises this far
+const PLAY = 1.4 // s: the whole of it, forwards
+const PLAY_BACK = 0.75 // s: backwards
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v))
 const part = (q, [a, b]) => clamp01((q - a) / (b - a))
@@ -44,7 +47,7 @@ const out = (v) => 1 - (1 - v) ** 3
 const mix = (a, b, t) => a + (b - a) * t
 const r2 = (v) => Math.round(v * 100) / 100
 
-export function createAboutOutro({ stage, pin, about, backdrop, card, dim, work }) {
+export function createAboutOutro({ stage, pin, about, backdrop, card, dim, work, hold }) {
   gsap.registerPlugin(ScrollTrigger)
   let geo = null
 
@@ -183,22 +186,62 @@ export function createAboutOutro({ stage, pin, about, backdrop, card, dim, work 
   }
 
   const startY = () => stage.offsetTop + window.innerHeight * (HERO_RUN + ABOUT_RUN)
+  const endY = () => startY() + window.innerHeight * OUTRO_RUN
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const at = { o: 0 } // how far it has played
+  let play = null
+  let holding = false
+  const letGo = (y) => {
+    if (!holding) return
+    holding = false
+    hold?.(false, y)
+  }
+  const playTo = (to, secs, done) => {
+    play?.kill()
+    if (reduced || secs === 0) {
+      at.o = to
+      draw(to)
+      done?.()
+      return
+    }
+    play = gsap.to(at, {
+      o: to,
+      duration: secs * Math.abs(to - at.o),
+      ease: 'none', // (its parts ease themselves)
+      onUpdate: () => draw(at.o),
+      onComplete: done,
+    })
+  }
   const trigger = ScrollTrigger.create({
     trigger: stage,
     start: startY,
-    end: () => startY() + window.innerHeight * OUTRO_RUN,
-    onUpdate: (self) => draw(self.progress),
-    onLeave: () => draw(1),
-    onLeaveBack: () => draw(0),
-    onRefresh: (self) => {
+    end: endY,
+    // past About's last line: held there while it plays, let go at Work
+    onEnter: (self) => {
+      if (self.progress >= 1) return playTo(1, 0) // (jumped clean past it, from the menu)
+      holding = true
+      hold?.(true)
+      playTo(1, PLAY, () => letGo(endY() + 2))
+    },
+    onLeave: () => {
+      if (!play?.isActive()) playTo(1, 0)
+    },
+    // back above it: backwards, on its own
+    onLeaveBack: () => {
+      letGo()
+      playTo(0, PLAY_BACK)
+    },
+    onRefresh: () => {
       geo = null
       if (state === 'during') state = ''
-      draw(self.progress)
+      draw(at.o)
     },
   })
 
   return () => {
     trigger.kill()
+    play?.kill()
+    letGo()
     work.classList.remove('is-outro')
     pin.style.visibility = ''
     about.style.transform = ''

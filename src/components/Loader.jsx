@@ -3,6 +3,7 @@ import gsap from 'gsap'
 import { CustomEase } from 'gsap/CustomEase'
 import { createLoaderClock } from '../lib/loaderClock.js'
 import { createLoaderSound } from '../lib/loaderSound.js'
+import { preloadSite } from '../lib/preload.js'
 import './Loader.css'
 
 gsap.registerPlugin(CustomEase)
@@ -14,21 +15,20 @@ gsap.registerPlugin(CustomEase)
  * collapse, the droplet and every sound. If the page lags, the clock pauses instead of jumping, and
  * the sound follows it (loaderSound.js), so picture and sound stay locked together.
  *
- * Progress follows an ease-out cubic curve over ~3.2s, but it's tied to real
- * loading (fonts + page load):
- *   - ready early  → the curve just runs to 100
- *   - ready late   → the curve stops at 90 and creeps toward 99; once ready, it finishes in a short ease
- *   - never ready  → it's forced to finish at 4.5s
+ * Progress is the real thing (lib/preload.js: the screenshots, logos, sounds and fonts, counted as
+ * they arrive), paced by an ease-out cubic curve over ~3.2s so it's never quicker than that:
+ *   - loaded early → the curve just runs to 100 (the animation at its own pace)
+ *   - loaded late  → the count shows what has actually arrived (never ahead of it); once all has,
+ *                    it finishes in a short ease
+ *   - never loaded → it's forced to finish at MAX (a file that won't come mustn't hold the page)
  *
  * A dial tick plays on every 10. At 100: the ring swells to 104% (digits go bold, ring goes thin)
  * and eases back. Then it collapses on itself into a small solid blob (click), which lands like a
  * droplet (click), then the exit.
  */
 
-const DURATION = 3200 // natural run time of the curve
-const MAX = 4500 // hard ceiling, finish no matter what
-const HOLD = 0.9 // where the curve waits if assets aren't ready
-const CREEP_TO = 0.99 // how far it inches while waiting
+const DURATION = 3200 // natural run time of the curve: the shortest the loader can take
+const MAX = 15000 // hard ceiling, finish no matter what
 const FINISH = 600 // ease from wherever it's waiting to 100 once ready
 const SWELL = 900 // at 100 the ring grows slightly, then returns to its size — once, no overshoot
 const COLLAPSE = 520 // ring pulls in on itself until it's a solid blob — starts the moment the swell ends
@@ -80,19 +80,6 @@ const AT_EXIT = AT_IMPACT + DROP + REST_AFTER_DROP
 const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3)
 const clamp01 = (x) => Math.min(Math.max(x, 0), 1)
 const sec = (ms) => ms / 1000
-// When the natural curve crosses a given progress (inverse of easeOutCubic over DURATION).
-const crossesAt = (p) => DURATION * (1 - Math.cbrt(1 - p))
-
-function whenAssetsReady() {
-  const fonts = document.fonts
-    ? Promise.all([document.fonts.load('300 1em "Cabinet Grotesk"'), document.fonts.ready])
-    : Promise.resolve()
-  const load =
-    document.readyState === 'complete'
-      ? Promise.resolve()
-      : new Promise((resolve) => window.addEventListener('load', resolve, { once: true }))
-  return Promise.all([fonts, load])
-}
 
 export default function Loader({ onDone }) {
   const rootRef = useRef(null)
@@ -120,7 +107,8 @@ export default function Loader({ onDone }) {
       later(() => onDone?.(), ms)
     }
 
-    whenAssetsReady().then(() => {
+    const assets = preloadSite()
+    assets.done.then(() => {
       if (!cancelled) assetsReady = true
     })
 
@@ -152,29 +140,40 @@ export default function Loader({ onDone }) {
     let doneAt = null // loader time the counter reaches 100, once it's known
     let lastCount = -1
 
-    // Ticks 10…90 always cross on the natural curve (the curve is never capped below HOLD), so their
-    // moments are known now. 100 is cued once its moment is known (see below).
-    for (let k = 1; k <= 9; k++) sound.cue(crossesAt(k / 10), 'tick')
+    // (ticks 10…90 are cued as the count crosses them, see paint; 100 once its moment is known)
+    let tens = 0
+    let drawAt = 0 // loader time of the frame being drawn (the ticks are cued from it)
 
     const progressAt = (t) => {
-      if (finishFrom) return finishFrom.p + (1 - finishFrom.p) * easeOutCubic(clamp01((t - finishFrom.t) / FINISH))
+      if (finishFrom)
+        return (
+          finishFrom.p +
+          (1 - finishFrom.p) * easeOutCubic(clamp01((t - finishFrom.t) / (finishFrom.end - finishFrom.t)))
+        )
       const curve = easeOutCubic(clamp01(t / DURATION))
       if (readyAt !== null) {
-        // Ready. If we were being held back, ease from here to 100; otherwise keep riding the curve.
+        // All here. If the count was being held back, ease from here to 100; otherwise keep riding
+        // the curve.
+        // (never sooner than the curve's own end: the loader's run is never cut short)
         if (held) {
-          finishFrom = { t, p: shown }
+          finishFrom = { t, p: shown, end: Math.max(t + FINISH, DURATION) }
           return shown
         }
         return curve
       }
-      // Not ready yet: follow the curve up to HOLD, then creep slowly toward CREEP_TO.
-      const creep = HOLD + (CREEP_TO - HOLD) * clamp01((t - DURATION * 0.5) / (MAX - DURATION * 0.5))
-      const p = Math.min(curve, Math.max(creep, shown))
+      // Still loading: the curve, but never ahead of what has arrived (just short of 100 until
+      // everything has), and never backwards.
+      const p = Math.max(shown, Math.min(curve, assets.progress() * 0.99))
       if (p < curve) held = true
       return p
     }
 
     const paint = (p) => {
+      const ten = Math.min(9, Math.floor(p * 10))
+      if (ten > tens) {
+        tens = ten
+        sound.cue(drawAt + 20, 'tick')
+      }
       shown = p
       arc.style.strokeDashoffset = String(1 - p)
       // At 100, drop the dash entirely: the dash's two butt ends leave an anti-aliased seam at 12 o'clock.
@@ -268,6 +267,7 @@ export default function Loader({ onDone }) {
       if (heard !== null) time = clock.catchUp(heard)
 
       // 3. Draw this moment.
+      drawAt = time
       if (t100 === null) {
         if (readyAt === null && (assetsReady || time >= MAX)) readyAt = time
         const p = progressAt(time)
@@ -275,7 +275,7 @@ export default function Loader({ onDone }) {
         // The moment of 100 becomes known: on the natural curve once assets are ready and it was
         // never held, or at the end of the finishing ease after a hold.
         if (doneAt === null) {
-          if (finishFrom) doneAt = finishFrom.t + FINISH
+          if (finishFrom) doneAt = finishFrom.end
           else if (readyAt !== null && !held) doneAt = DURATION
           if (doneAt !== null) {
             sound.cue(doneAt, 'tickFinal')

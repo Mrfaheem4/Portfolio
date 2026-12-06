@@ -22,6 +22,17 @@ body {
   min-height: 100%;
 }
 
+/* No browser scrollbar: the page scrolls (wheel, touch, keys, Lenis) without one. Holding the scroll
+   (the menu, the hero's dive, About's switch) stops Lenis, which clips the page's overflow; a bar
+   there would vanish and come back each time and shift the whole page sideways by its width. */
+html {
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
 /* The landing's stage: pinned for the scroll through the dive and About (its height is set from
    lib/stage.js). */
 .stage {

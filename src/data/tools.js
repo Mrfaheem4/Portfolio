@@ -10,7 +10,7 @@ export const TOOL_GROUPS = [
     name: 'Languages',
     tools: [
       tool('cpp', 'C++', 'speed, systems, interpreters', ['Zuban']),
-      tool('java', 'Java', 'object-oriented design'),
+      tool('java', 'Java', 'object-oriented design',['Flood Watch']),
       tool('python', 'Python', 'data, scripts, algorithms'),
       tool('typescript', 'TypeScript', 'typed interfaces'),
       tool('javascript', 'JavaScript', 'the web, end to end'),
@@ -22,7 +22,7 @@ export const TOOL_GROUPS = [
       tool('react', 'React', 'interfaces', ['this site']),
       tool('nextjs', 'Next.js', 'full-stack web apps'),
       tool('nodejs', 'Node.js', 'servers and tooling'),
-      tool('threejs', 'Three.js', 'real-time 3D', ['Divinity']),
+      tool('threejs', 'Three.js', 'real-time 3D', ['Ignition']),
       tool('electron', 'Electron', 'desktop apps', ['Divinity']),
       tool('tailwindcss', 'Tailwind CSS', 'styling at speed', ['this site']),
     ],
@@ -33,7 +33,7 @@ export const TOOL_GROUPS = [
       tool('mysql', 'MySQL', 'relational data'),
       tool('supabase', 'Supabase', 'realtime backends', ['DrawBee']),
       tool('vercel', 'Vercel', 'shipping', ['Ignition', 'DNA Align', 'Incandescent']),
-      tool('github', 'GitHub', 'versions and collaboration', ['DrawBee', 'Divinity', 'TD-Replica']),
+      tool('github', 'GitHub', 'versions and collaboration', ['All of my Projects']),
     ],
   },
   {

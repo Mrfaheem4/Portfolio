@@ -1,6 +1,6 @@
 /*
- * Navigation. It comes in once the introduction is over, by when the page is dark (the hero turns
- * dark as the laptop lands; About and Work are dark): off-white ink on off-black.
+ * Navigation (Nav.jsx): the Menu button, top right, and the menu it opens. The button takes the
+ * colours of what's under it (the surfaces below); the menu is the page's ink, off-white and greys.
  */
 .nav {
   --nav-ink: #d1cfc7; /* the hero's soft dark (Hero.css .is-dark) */
@@ -14,109 +14,333 @@
   justify-content: space-between;
   padding: clamp(16px, 2.6vw, 32px) clamp(16px, 3.2vw, 44px);
   color: var(--nav-ink);
-  pointer-events: none; /* only the links take the pointer: the hero's figure stays reachable */
+  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
+  pointer-events: none; /* only the button takes the pointer: the hero's figure stays reachable */
   transition: color 300ms ease;
 }
 
-/* Over a dark section (About's grid), the nav turns light. */
+/* Over a dark section (About's grid), light. */
 :root[data-surface='dark'] .nav {
   --nav-ink: #f3f1ec;
   --nav-bg: #0a0a0b;
 }
 
-/* Over the Toolkit's light sheet (from its turn on), dark on warm white. */
+/* Over the Toolkit's light sheet, dark on warm white. */
 :root[data-surface='light'] .nav {
   --nav-ink: #0b0b0b;
-  --nav-bg: #ebe6dc;
+  --nav-bg: var(--page-bg, #ebe6dc);
 }
 
-.nav__link {
-  pointer-events: auto;
+/* Over the Workflow's ink, light again (its backing lifted a touch, as the page's grain lifts it). */
+:root[data-surface='light'][data-deep] .nav {
+  --nav-ink: #f3f1ec;
+  --nav-bg: color-mix(in srgb, var(--page-bg) 95%, #fff);
 }
 
-/* Not drawn at all until the introduction is over (nothing of it can show on the dark loader). */
+/* Open: on the menu's off-white panel, whatever's under it. */
+.nav.is-open {
+  --nav-ink: #0b0b0b;
+  --nav-bg: rgb(11 11 11 / 0.06);
+}
+
+/* Not drawn at all until the introduction is over. */
 .nav:not(.is-on) {
   visibility: hidden;
 }
 
-/* The logo's slot: holds the left side until the character logo arrives. */
 .nav__logo {
   display: block;
   height: clamp(26px, 2.6vw, 34px);
 }
 
-/* ── The links ─────────────────────────────────────────────────────────────────────────────────── */
-.nav__links {
+/* ── The button: the ball, and "Menu" (rolling to "Close") ──────────────────────────────────── */
+.nav__menu {
+  position: relative;
+  z-index: 2; /* over the menu */
   display: flex;
-  gap: clamp(4px, 1.2vw, 14px);
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px 9px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--nav-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    background-color 300ms ease,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.nav.is-on .nav__menu {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 420ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 420ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 300ms ease;
+}
+
+.nav.is-on .nav__menu:active {
+  transform: scale(0.96);
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* the ball (the Workflow's, small): it's where the menu grows from */
+.nav__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* the words, one over the other: "Menu" rolls up and out, "Close" up and in */
+.nav__words {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  height: 1.2em;
+  line-height: 1.2;
+}
+
+.nav__words > span {
+  grid-area: 1 / 1;
+  transition: transform 360ms cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+.nav__words > span:last-child {
+  transform: translateY(110%);
+}
+
+.nav.is-open .nav__words > span:first-child {
+  transform: translateY(-110%);
+}
+
+.nav.is-open .nav__words > span:last-child {
+  transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav__menu:hover .nav__dot {
+    transform: scale(1.35);
+  }
+}
+
+.nav__menu:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 3px;
+}
+
+/* ── The menu: a panel from the button, the page dimmed behind it ───────────────────────────── */
+.mn {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* the page behind, dimmed (Nav.jsx: part way while it's open, right down while it jumps) */
+.mn__scrim {
+  position: absolute;
+  inset: 0;
+  background: #050505;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.nav.is-open .mn__scrim {
+  pointer-events: auto; /* a click outside closes it */
+}
+
+.mn__panel {
+  --mn-ink: #0b0b0b;
+
+  position: absolute;
+  top: clamp(8px, 1.4vw, 18px);
+  right: clamp(8px, 1.8vw, 26px);
+  width: min(500px, calc(100vw - 2 * clamp(8px, 1.8vw, 26px)));
+  max-height: calc(100svh - 2 * clamp(8px, 1.4vw, 18px));
+  color: var(--mn-ink);
+  pointer-events: auto;
+  visibility: hidden; /* until it opens (Nav.jsx) */
+}
+
+/* the panel itself: the off-white, grown from the button's ball (Nav.jsx), with a soft shadow so it
+   still stands off the Toolkit's off-white */
+.mn__cover {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  background: #ebe6dc;
+  box-shadow:
+    0 0 0 1px rgb(11 11 11 / 0.08),
+    0 24px 60px -12px rgb(0 0 0 / 0.45);
+  clip-path: circle(0 at 100% 0);
+}
+
+.mn__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding: 78px clamp(22px, 2.4vw, 34px) clamp(20px, 2vw, 28px);
+}
+
+/* the sections, in the page's order, the little ball on its line beside them */
+.mn__list {
+  --row: clamp(44px, min(5.2vw, 7.4svh), 64px); /* one section's height */
+  --gut: 30px; /* room for the line and the ball */
+
+  position: relative;
+  padding-left: var(--gut);
+}
+
+.mn__list ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.nav__links li {
-  opacity: 0;
-  transform: translateY(-6px);
+.mn__list li {
+  height: var(--row);
 }
 
-.nav.is-on .nav__links li {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 420ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 420ms cubic-bezier(0.23, 1, 0.32, 1);
-  transition-delay: calc(var(--i) * 70ms);
+.mn__rail {
+  position: absolute;
+  left: 6px;
+  top: calc(var(--row) / 2);
+  bottom: calc(var(--row) / 2);
+  width: 2px;
+  background: rgb(11 11 11 / 0.12);
+  border-radius: 2px;
 }
 
-.nav__link {
-  position: relative;
-  display: block;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: var(--nav-bg); /* the rig's lines break behind it, like its labels */
-  font-family: 'Cabinet Grotesk', ui-sans-serif, system-ui, sans-serif;
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
+.mn__ball {
+  position: absolute;
+  left: 0;
+  top: calc(var(--row) / 2 - 7px);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--mn-ink);
+  box-shadow: 0 0 0 3px #ebe6dc;
+  transform: translateY(calc(var(--at) * var(--row)));
+  transition: transform 380ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.mn__link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  width: max-content;
   color: inherit;
   text-decoration: none;
 }
 
-/* Hover: a dashed rule, the rig's dash, draws in under the link. */
-.nav__link::after {
-  content: '';
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 3px;
-  height: 1px;
-  background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 10px);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+.mn__word {
+  display: inline-flex;
+  font-size: calc(var(--row) * 0.78);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  color: rgb(11 11 11 / 0.3);
+  transition:
+    color 260ms ease,
+    transform 300ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.mn__link.is-at .mn__word {
+  color: var(--mn-ink);
+  transform: translateX(5px);
+}
+
+.mn__ch {
+  display: inline-block;
+  visibility: hidden; /* until it pops in (Nav.jsx) */
+}
+
+/* spec tags, as the hero's */
+.mn__tag {
+  align-self: flex-start;
+  margin-top: calc(var(--row) * 0.14);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgb(11 11 11 / 0.4);
+  visibility: hidden;
+  transition: color 260ms ease;
+}
+
+.mn__link.is-at .mn__tag {
+  color: rgb(11 11 11 / 0.75);
+}
+
+.mn__link:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 6px;
+  border-radius: 6px;
+}
+
+.mn__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(11 11 11 / 0.12);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mn__foot > a {
+  color: rgb(11 11 11 / 0.6);
+  text-decoration: none;
+  visibility: hidden;
+  transition: color 200ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .nav__link:hover::after {
-    transform: scaleX(1);
+  .mn__foot > a:hover {
+    color: var(--mn-ink);
   }
 }
 
-.nav__link:focus-visible {
-  outline: 1px dashed currentColor;
-  outline-offset: 2px;
-}
+@media (max-width: 760px) {
+  .mn__tag {
+    display: none;
+  }
 
-.nav__link:focus-visible::after {
-  transform: scaleX(1);
+  .mn__foot {
+    justify-content: flex-start;
+    flex-direction: column;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nav.is-on .nav__links li,
-  .nav__link::after {
+  .nav.is-on .nav__menu,
+  .nav__words > span,
+  .nav__dot,
+  .mn__ball,
+  .mn__word {
     transition: none;
   }
-  .nav__links li {
+  .nav__menu {
     transform: none;
+  }
+  .mn__cover {
+    clip-path: none;
+  }
+  .mn__ch,
+  .mn__tag,
+  .mn__foot > a {
+    visibility: visible;
   }
 }
